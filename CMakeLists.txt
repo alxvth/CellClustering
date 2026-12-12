@@ -66,6 +66,7 @@ set(CELLCLUSTERING_HEADERS_INTERNAL
 )
 
 set(CELLCLUSTERING_HEADERS_API
+    include/cellclustering/basic_types.hpp
     include/cellclustering/cellclustering.hpp
     include/cellclustering/graph.hpp
     include/cellclustering/louvain.hpp

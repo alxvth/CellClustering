@@ -13,17 +13,10 @@
 #include <optional>
 #include <vector>
 
+#include "cellclustering/basic_types.hpp"
 #include <boost/graph/adjacency_list.hpp>
 
 namespace cellclustering {
-
-    using IndexType     = std::size_t;
-    using DataType      = float;
-    using DistanceType  = double;
-    using EdgeEntry     = std::pair<IndexType, DistanceType>;
-    using EdgeList      = std::vector<EdgeEntry>;
-    using IndexPair     = std::pair<IndexType, IndexType>;
-    using IndexPairList = std::vector<IndexPair>;
 
     using BGraph = boost::adjacency_list<boost::vecS, boost::vecS, boost::undirectedS, boost::no_property,
                                          boost::property<boost::edge_weight_t, DistanceType>>;
