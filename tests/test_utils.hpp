@@ -1,13 +1,19 @@
 #ifndef CELLCLUSTERING_TEST_UTILS_HPP
 #define CELLCLUSTERING_TEST_UTILS_HPP
 
+#include <algorithm>
 #include <cstdint>
 #include <map>
 #include <set>
+#include <stdexcept>
+#include <tuple>
 #include <vector>
 
 #include "cellclustering/options.hpp"
 #include "cellclustering/types.hpp"
+
+// The adaptor must precede every Boost.Graph header (two-phase lookup).
+#include "graph_boost_adaptor.hpp"
 
 #include <boost/graph/louvain_quality_functions.hpp>
 
@@ -90,10 +96,78 @@ namespace cellclustering::test {
         return knn;
     }
 
-    inline BGraph fixedAffinity() {
-        using namespace cellclustering;
+    // ---------------------------------------------------------------- graph helpers
 
-        constexpr std::size_t n               = test::kN;
+    using WEdge = std::tuple<IndexType, IndexType, DistanceType>; // (source, target, weight)
+
+    // Directed graph: entry (a, b, w) is stored once, in row a.
+    inline Graph directedGraph(const std::size_t n, const std::vector<WEdge>& es) {
+        Graph g(n);
+        for (const auto& [a, b, w] : es) {
+            if (a >= n || b >= n)
+                throw std::out_of_range("edge index out of range");
+            g[a].emplace_back(b, w);
+        }
+        return g;
+    }
+
+    // Undirected graph: edge (a, b, w) is stored in rows a and b (a self-loop once).
+    // Repeated edges stay as parallel entries.
+    inline Graph undirectedGraph(const std::size_t n, const std::vector<WEdge>& es) {
+        Graph g(n);
+        for (const auto& [a, b, w] : es) {
+            if (a >= n || b >= n)
+                throw std::out_of_range("edge index out of range");
+            g[a].emplace_back(b, w);
+            if (a != b)
+                g[b].emplace_back(a, w);
+        }
+        return g;
+    }
+
+    // Every stored entry as (row, neighbour, weight), in storage order (row-major).
+    inline std::vector<WEdge> entriesOf(const Graph& g) {
+        std::vector<WEdge> out;
+        for (IndexType i = 0; i < g.size(); ++i)
+            for (const auto& [j, w] : g[i])
+                out.emplace_back(i, j, w);
+        return out;
+    }
+
+    inline std::size_t numEntries(const Graph& g) {
+        std::size_t n = 0;
+        for (const auto& row : g)
+            n += row.size();
+        return n;
+    }
+
+    // Strict lower triangle (row > neighbour) of a graph, sorted: one entry per undirected edge.
+    inline std::vector<WEdge> lowerEdgesOf(const Graph& g) {
+        std::vector<WEdge> out;
+        for (const auto& e : entriesOf(g))
+            if (std::get<0>(e) > std::get<1>(e))
+                out.push_back(e);
+        std::ranges::sort(out);
+        return out;
+    }
+
+    // True if every entry i -> j has a matching j -> i with the same weight (as a multiset).
+    inline bool isSymmetric(const Graph& g) {
+        std::vector<WEdge> fwd = entriesOf(g);
+        std::vector<WEdge> rev;
+        rev.reserve(fwd.size());
+        for (const auto& [a, b, w] : fwd)
+            rev.emplace_back(b, a, w);
+        std::ranges::sort(fwd);
+        std::ranges::sort(rev);
+        return fwd == rev;
+    }
+
+    // ---------------------------------------------------------------- reference graph
+
+    // Every reference affinity entry as an undirected edge, so mutual kNN pairs become
+    // two parallel edges.
+    inline Graph fixedAffinity() {
         const std::vector<IndexType>& rows    = test::affinityRow;
         const std::vector<IndexType>& cols    = test::affinityCol;
         const std::vector<DistanceType>& vals = test::affinityValues;
@@ -101,19 +175,12 @@ namespace cellclustering::test {
         if (rows.size() != cols.size() || rows.size() != vals.size())
             throw std::invalid_argument("affinity arrays must have equal length");
 
-        IndexPairList edges;
-        std::vector<DistanceType> weights;
-        edges.reserve(rows.size());
-        weights.reserve(rows.size());
+        std::vector<WEdge> es;
+        es.reserve(rows.size());
+        for (std::size_t t = 0; t < rows.size(); ++t)
+            es.emplace_back(rows[t], cols[t], vals[t]);
 
-        for (std::size_t t = 0; t < rows.size(); ++t) {
-            if (rows[t] >= n || cols[t] >= n) // vecS would silently add vertices otherwise
-                throw std::out_of_range("affinity index out of range");
-            edges.emplace_back(rows[t], cols[t]);
-            weights.push_back(vals[t]);
-        }
-
-        return BGraph(edges.begin(), edges.end(), weights.begin(), n);
+        return undirectedGraph(test::kN, es);
     }
 
     /// True if A and B describe the same partition (labels may be permuted)
@@ -140,10 +207,10 @@ namespace cellclustering::test {
         return std::set<T>(c.begin(), c.end()).size();
     }
 
-    inline double computeModularity(const BGraph& g, const std::vector<IndexType>& c) {
-        const auto weights    = get(boost::edge_weight, g);
-        const auto components = boost::make_iterator_property_map(c.begin(), get(boost::vertex_index, g));
-        return boost::newman_and_girvan{}.quality(g, components, weights);
+    // Newman-Girvan modularity of partition c on an undirected graph.
+    inline double computeModularity(const Graph& g, const std::vector<IndexType>& c) {
+        const auto components = boost::make_iterator_property_map(c.begin(), boost::get(boost::vertex_index, g));
+        return boost::newman_and_girvan{}.quality(g, components, WeightMap{});
     }
 
 } // namespace cellclustering::test

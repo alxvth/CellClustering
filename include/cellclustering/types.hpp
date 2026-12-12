@@ -14,12 +14,8 @@
 #include <vector>
 
 #include "cellclustering/basic_types.hpp"
-#include <boost/graph/adjacency_list.hpp>
 
 namespace cellclustering {
-
-    using BGraph = boost::adjacency_list<boost::vecS, boost::vecS, boost::undirectedS, boost::no_property,
-                                         boost::property<boost::edge_weight_t, DistanceType>>;
 
     // Non-owning view of a dense, row-major (n_rows x n_cols) matrix.
     class DenseMatrixView {
@@ -74,9 +70,11 @@ namespace cellclustering {
         // std::numeric_limits<IndexType>::max marks outliers (members of small clusters).
         // Empty when clustering_algo == None.
         std::vector<IndexType> communities;
-        // Graph used for community detection (lower triangle if undirected).
-        std::optional<BGraph> graph;
-        // Modularity of the (unfiltered) Louvain partition on `graph`; NaN if no clustering was run.
+        // Kernel graph: directed kNN rows if opt.directed, otherwise the symmetric graph
+        // (every edge stored in both rows) that community detection ran on.
+        std::optional<Graph> graph;
+        // Modularity of the (unfiltered) Louvain partition on `graph` (on its symmetrization if
+        // directed); NaN if no clustering was run.
         double Q = 0;
     };
 

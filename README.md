@@ -29,17 +29,20 @@ ctest --preset default
 
 cellclustering::Options opt;
 opt.k = 30;
-opt.primary_metric = cellclustering::Metric::Cosine;
-opt.nn_method = cellclustering::NNMethod::Annoy;
+opt.nnMetric = cellclustering::Metric::Cosine;
+opt.nnMethod = cellclustering::NNMethod::Annoy;
 opt.seed = 1;
 
-// X is a std::vector<float> of size nSamples * nDim
+// X is a row-major std::vector<float> of size nSamples * nDim
 const auto dataMatrix = cellclustering::DenseMatrixView(X, nSamples, nDim);
-cellclustering::Result r = cellclustering::cluster(dataMatrix, opt);
+const cellclustering::PhenographResult r = cellclustering::phenograph(dataMatrix, opt);
 // r.communities : one label per row, outliers marked with cellclustering::NOT_ASSIGNED
-// r.graph       : graph used for community detection (optionally returned)
+// r.graph       : std::optional<cellclustering::Graph>, set if opt.returnGraph;
+//                 graph[i] holds {j, weight} entries (see Graph symmetrization below)
 // r.Q           : modularity
 ```
+
+If the kNN graph is already computed, pass a `cellclustering::KnnResult` instead of the data matrix: `cellclustering::phenograph(knn, opt)`.
 
 ## Options
 Similar to the options from the Python implementation in [dpeerlab/PhenoGraph](https://github.com/dpeerlab/PhenoGraph):
@@ -50,7 +53,7 @@ Similar to the options from the Python implementation in [dpeerlab/PhenoGraph](h
 | `nnMetric` | `Euclidean` | `Euclidean`, `Manhattan`, `Cosine` |
 | `k` | 30 | number of nearest neighbors (must be >= 1 and smaller than the number of points) |
 | `clusteringAlgo` | `Louvain` | [`Louvain`](https://en.wikipedia.org/wiki/Louvain_method), TODO: implement [`Leiden`](https://en.wikipedia.org/wiki/Leiden_algorithm) |
-| `directed`, `prune` | `false`, `false` | `prune` forces `directed = false` |
+| `directed`, `prune` | `false`, `false` | `prune` forces `directed = false`; see [Graph symmetrization](#graph-symmetrization) |
 | `minClusterSize` | 10 | clusters with size **<=** it are labelled `NOT_ASSIGNED` (`std::numeric_limits<std::size_t>::max()`) |
 | `jaccard` | `true` | `false` -> Gaussian kernel, sigma 1 |
 | `returnGraph` | `true` | whether the graph is returned with the clustering |
@@ -62,6 +65,17 @@ Similar to the options from the Python implementation in [dpeerlab/PhenoGraph](h
 | `kmknn` (`power`) | 0.5 | number of cluster centers is `n^power`, power in (0, 1] |
 | `seed` | none | seeds ANN builds and Louvain restarts |
 | `verbose` | `false` | progress messages on stderr |
+
+### Graph symmetrization
+Louvain works on undirected graphs, so community detection always runs on a symmetrized version of the weighted kNN graph `G` (Jaccard or Gaussian weights). `directed` only changes which graph is returned:
+
+| Options | Graph Louvain runs on | Returned `graph` |
+|---|---|---|
+| `directed = false`, `prune = false` | `(G + Gᵀ) / 2` (average) | the same symmetric graph |
+| `directed = false`, `prune = true` | `G ∘ Gᵀ` (product, only mutual neighbors) | the same symmetric graph |
+| `directed = true` | `(G + Gᵀ) / 2` (average) | the directed kNN graph `G` |
+
+`directed = true` and `directed = false, prune = false` therefore give the same communities and modularity.
 
 ## Third-party libraries
 - [boostorg/graph](https://github.com/boostorg/graph) for graph handling, specifically Louvain community detection

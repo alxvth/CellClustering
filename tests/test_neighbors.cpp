@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <chrono>
 #include <random>
+#include <unordered_set>
 #include <vector>
 
 #include "cellclustering/neighbors.hpp"

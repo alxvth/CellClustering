@@ -20,28 +20,14 @@ namespace {
 
     using WEdge = std::tuple<IndexType, IndexType, DistanceType>; // (source, target, weight)
 
-    // Edges in the order the graph iterates them (= insertion order for vecS edge lists).
-    std::vector<WEdge> edgesInOrder(const BGraph& g) {
-        std::vector<WEdge> out;
-        const auto wmap = get(boost::edge_weight, g);
-        for (auto [it, end] = boost::edges(g); it != end; ++it)
-            out.emplace_back(boost::source(*it, g), boost::target(*it, g), wmap[*it]);
-        return out;
+    // Entries in storage order (row-major, neighbour order within a row).
+    std::vector<WEdge> edgesInOrder(const Graph& g) {
+        return test::entriesOf(g);
     }
 
     std::vector<WEdge> sorted(std::vector<WEdge> e) {
         std::ranges::sort(e);
         return e;
-    }
-
-    BGraph buildGraph(const std::size_t n, const std::vector<WEdge>& es) {
-        IndexPairList pairs;
-        std::vector<DistanceType> w;
-        for (const auto& [a, b, x] : es) {
-            pairs.emplace_back(a, b);
-            w.push_back(x);
-        }
-        return BGraph(pairs.begin(), pairs.end(), w.begin(), n);
     }
 
     // Order-independent comparison (parallel edges are allowed, so compare sorted lists).
@@ -74,13 +60,13 @@ namespace {
 
 TEST_CASE("jaccardKernel reproduces the reference affinity graph", "[core][jaccard]") {
     const auto nJobs = GENERATE(1, 4);
-    const BGraph g   = jaccardKernel(test::fixedKnn(), nJobs);
+    const Graph g    = jaccardKernel(test::fixedKnn(), nJobs);
 
     const auto affinityValuesSize = test::affinityValues.size();
 
     REQUIRE(test::affinityRow.size() == affinityValuesSize);
     REQUIRE(test::affinityCol.size() == affinityValuesSize);
-    REQUIRE(boost::num_edges(g) == affinityValuesSize);
+    REQUIRE(test::numEntries(g) == affinityValuesSize);
 
     std::vector<WEdge> expected;
     expected.reserve(affinityValuesSize);
@@ -99,8 +85,8 @@ TEST_CASE("jaccardKernel drops zero overlap and de-duplicates neighbour sets", "
                                     {{3, 0.0}, {3, 0.0}}, // N(2) = {3}   after de-duplication
                                     {{2, 0.0}, {2, 0.0}}, // N(3) = {2}   after de-duplication
                                 });
-    const BGraph g = jaccardKernel(knn);
-    CHECK(boost::num_vertices(g) == 4);
+    const Graph g = jaccardKernel(knn);
+    CHECK(g.size() == 4);
 
     const auto edges = edgesInOrder(g);
     // N(0)={1,2}, N(1)={0,2}: shared {2} -> 1/(4-1). Everything else has no overlap.
@@ -121,9 +107,9 @@ TEST_CASE("gaussianKernel", "[core][gaussian]") {
                                 });
 
     SECTION("sigma = 1: nothing is dropped, weights follow the kernel") {
-        const BGraph g = gaussianKernel(knn, 1.0);
-        CHECK(boost::num_vertices(g) == 2);
-        REQUIRE(boost::num_edges(g) == 4);
+        const Graph g = gaussianKernel(knn, 1.0);
+        CHECK(g.size() == 2);
+        REQUIRE(test::numEntries(g) == 4);
         requireSameEdges(
             edgesInOrder(g),
             {{0, 1, gauss(0.0, 1.0)}, {0, 1, gauss(1.0, 1.0)}, {1, 0, gauss(2.0, 1.0)}, {1, 0, gauss(3.0, 1.0)}});
@@ -151,21 +137,22 @@ TEST_CASE("gaussianKernel", "[core][gaussian]") {
     SECTION("non-positive or NaN sigma returns an edgeless graph with all vertices") {
         for (const double sigma : {0.0, -1.0, std::numeric_limits<double>::quiet_NaN()}) {
             INFO("sigma = " << sigma);
-            const BGraph g = gaussianKernel(knn, sigma);
-            CHECK(boost::num_vertices(g) == 2);
-            CHECK(boost::num_edges(g) == 0);
+            const Graph g = gaussianKernel(knn, sigma);
+            CHECK(g.size() == 2);
+            CHECK(test::numEntries(g) == 0);
         }
     }
 }
 
-TEST_CASE("symmetrize keeps the strict lower triangle", "[core][symmetrize]") {
+TEST_CASE("symmetrize merges both directions into one undirected edge", "[core][symmetrize]") {
     // 0->1 (0.5), 1->0 (0.3), 2->0 (0.4), and a diagonal entry 1->1 (9.0)
-    const BGraph g = buildGraph(3, {{0, 1, 0.5}, {1, 0, 0.3}, {2, 0, 0.4}, {1, 1, 9.0}});
+    const Graph g = test::directedGraph(3, {{0, 1, 0.5}, {1, 0, 0.3}, {2, 0, 0.4}, {1, 1, 9.0}});
 
     SECTION("average") {
-        const BGraph avg = symmetrize(g, /*prune=*/false);
-        CHECK(boost::num_vertices(avg) == 3);
-        const auto edges = edgesInOrder(avg); // sorted by (row, col)
+        const Graph avg = symmetrize(g, /*prune=*/false);
+        CHECK(avg.size() == 3);
+        CHECK(test::isSymmetric(avg));
+        const auto edges = test::lowerEdgesOf(avg); // sorted by (row, col)
         REQUIRE(edges.size() == 2);
         CHECK(std::get<0>(edges[0]) == 1);
         CHECK(std::get<1>(edges[0]) == 0);
@@ -176,8 +163,9 @@ TEST_CASE("symmetrize keeps the strict lower triangle", "[core][symmetrize]") {
     }
 
     SECTION("prune keeps only mutual pairs") {
-        const BGraph prod = symmetrize(g, /*prune=*/true);
-        const auto edges  = edgesInOrder(prod);
+        const Graph prod = symmetrize(g, /*prune=*/true);
+        CHECK(test::isSymmetric(prod));
+        const auto edges = test::lowerEdgesOf(prod);
         REQUIRE(edges.size() == 1);
         CHECK(std::get<0>(edges[0]) == 1);
         CHECK(std::get<1>(edges[0]) == 0);
@@ -224,12 +212,13 @@ TEST_CASE("sortBySize preserves positions and handles single cluster", "[core][s
 
 TEST_CASE("modularity", "[core][modularity]") {
     // two disjoint triangles: {0,1,2} and {3,4,5}
-    const BGraph g = buildGraph(6, {{1, 0, 1.0}, {2, 0, 1.0}, {2, 1, 1.0}, {4, 3, 1.0}, {5, 3, 1.0}, {5, 4, 1.0}});
+    const Graph g =
+        test::undirectedGraph(6, {{1, 0, 1.0}, {2, 0, 1.0}, {2, 1, 1.0}, {4, 3, 1.0}, {5, 3, 1.0}, {5, 4, 1.0}});
     CHECK(test::computeModularity(g, {0, 0, 0, 1, 1, 1}) == Approx(0.5));
     CHECK(test::computeModularity(g, {0, 0, 0, 0, 0, 0}) == Approx(0.0).margin(1e-12));
 }
 
 TEST_CASE("fixed dataset: reference communities have the reference modularity", "[core][modularity]") {
-    // fixedAffinity() builds the BGraph from the reference affinity arrays.
+    // fixedAffinity() builds an undirected Graph from the reference affinity arrays.
     CHECK(test::computeModularity(test::fixedAffinity(), test::communities) == Approx(test::kQLouvain).margin(1e-6));
 }

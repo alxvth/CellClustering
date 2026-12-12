@@ -112,9 +112,8 @@ target_compile_features(CellClustering
 )
 
 target_link_libraries(CellClustering 
-    PUBLIC 
-        Boost::graph
     PRIVATE 
+        Boost::graph
         Boost::unordered
         knncolle::knncolle_annoy
         knncolle::knncolle_hnsw

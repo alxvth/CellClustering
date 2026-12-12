@@ -6,7 +6,7 @@
  */
 
 // Compares two graph representations under the same BGL operations:
-//   AdjListGraph: boost::adjacency_list (the current BGraph)
+//   AdjListGraph: boost::adjacency_list (the former BGraph)
 //   VecGraph:     std::vector<EdgeList> + graph_boost_adaptor.hpp
 
 // The adaptor must be included BEFORE louvain_clustering.hpp (two-phase lookup).

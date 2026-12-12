@@ -7,9 +7,12 @@
 
 #include "cellclustering/louvain.hpp"
 
-#include <boost/graph/adjacency_list.hpp>
+// The adaptor must precede every Boost.Graph header (two-phase lookup).
+#include "graph_boost_adaptor.hpp"
+
 #include <boost/graph/louvain_clustering.hpp>
 
+#include <algorithm>
 #include <chrono>
 #include <random>
 
@@ -17,16 +20,16 @@ namespace cellclustering {
 
     constexpr double kMinImprovement = 1e-6;
 
-    LouvainResult runLouvain(const BGraph& graph, const Options& opt) {
+    LouvainResult runLouvain(const Graph& graph, const Options& opt) {
         using clock         = std::chrono::steady_clock;
         const auto tic      = clock::now();
-        const std::size_t n = boost::num_vertices(graph);
+        const std::size_t n = graph.size();
 
         LouvainResult best;
         const auto& params = opt.louvainParams;
 
         // modularity is undefined; every vertex is alone
-        if (boost::num_edges(graph) == 0) {
+        if (std::ranges::all_of(graph, [](const EdgeList& row) { return row.empty(); })) {
             best.communities.resize(n);
             for (std::size_t i = 0; i < n; ++i)
                 best.communities[i] = i;
@@ -34,7 +37,7 @@ namespace cellclustering {
         }
 
         std::mt19937_64 master(opt.seed ? *opt.seed : std::random_device{}());
-        const auto weights = boost::get(boost::edge_weight, graph);
+        const WeightMap weights{}; // reads the weight stored in each entry
         std::vector<IndexType> comm(n);
 
         double qRef  = 0.0; // best accepted Q (reference starts at 0)

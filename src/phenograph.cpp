@@ -67,8 +67,8 @@ namespace cellclustering {
                           << " seconds\n";
         };
 
-        auto tic     = clock::now();
-        BGraph graph = opt.jaccard ? jaccardKernel(knn, opt.nJobs) : gaussianKernel(knn, 1.0);
+        auto tic    = clock::now();
+        Graph graph = opt.jaccard ? jaccardKernel(knn, opt.nJobs) : gaussianKernel(knn, 1.0);
         log(opt.jaccard ? "Jaccard graph constructed" : "Gaussian kernel graph constructed", tic);
         if (!opt.directed)
             graph = symmetrize(graph, opt.prune);
@@ -76,8 +76,11 @@ namespace cellclustering {
         PhenographResult res;
         res.Q = std::numeric_limits<double>::quiet_NaN();
         if (opt.clusteringAlgo == ClusteringAlgo::Louvain) {
-            tic                    = clock::now();
-            const LouvainResult lr = runLouvain(graph, opt);
+            tic = clock::now();
+            // runLouvain needs an undirected graph. For a directed graph, every kNN entry counts
+            // as an undirected edge. (G + G^T) / 2 is that graph with all weights halved, which
+            // leaves modularity unchanged.
+            const LouvainResult lr = opt.directed ? runLouvain(symmetrize(graph, false), opt) : runLouvain(graph, opt);
             log("Louvain completed", tic);
             res.communities = sortBySize(lr.communities, opt.minClusterSize);
             res.Q           = lr.Q;

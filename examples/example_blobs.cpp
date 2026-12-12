@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <functional>
 #include <iostream>
 #include <map>
 #include <numeric>
@@ -57,8 +58,12 @@ int main() {
     for (auto c : res.communities)
         ++sizes[c];
 
-    std::cout << "total " << dt.count() << " s, Q = " << res.Q
-              << ", graph edges = " << boost::num_edges(res.graph.value()) << "\n";
+    // The default (undirected) graph stores every edge in both rows.
+    const auto& graph         = res.graph.value();
+    const std::size_t entries = std::transform_reduce(graph.begin(), graph.end(), std::size_t{0}, std::plus<>{},
+                                                      [](const auto& row) { return row.size(); });
+
+    std::cout << "total " << dt.count() << " s, Q = " << res.Q << ", graph edges = " << entries / 2 << "\n";
     for (auto& [label, n] : sizes)
         std::cout << "  cluster " << label << ": " << n << " cells\n";
 
