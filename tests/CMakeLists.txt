@@ -25,6 +25,17 @@ target_link_libraries(CellClusteringTests
         knncolle::knncolle_kmknn
 )
 
+target_compile_features(CellClusteringTests 
+    PUBLIC 
+        cxx_std_20
+)
+
+if(MSVC)
+    target_compile_options(CellClusteringTests PRIVATE /MP /W4 /Zc:__cplusplus /Zc:preprocessor)
+else()
+    target_compile_options(CellClusteringTests PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
 if(CELLCLUSTERING_BUILD_SHARED_LIBS AND WIN32)
     add_custom_command(TARGET CellClusteringTests POST_BUILD
       COMMAND ${CMAKE_COMMAND} -E copy_if_different
