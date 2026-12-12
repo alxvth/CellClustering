@@ -46,9 +46,9 @@ find_package(Threads REQUIRED)
 # -----------------------------------------------------------------------------
 
 if(CELLCLUSTERING_BUILD_SHARED_LIBS)
-  add_library(CellClustering SHARED ${sources})
+  add_library(CellClustering SHARED)
 else()
-  add_library(CellClustering STATIC ${sources})
+  add_library(CellClustering STATIC)
 endif()
 
 add_library(CellClustering::CellClustering ALIAS CellClustering)
@@ -74,6 +74,7 @@ set(CELLCLUSTERING_HEADERS_API
     include/cellclustering/phenograph.hpp
     include/cellclustering/types.hpp
 )
+
 target_sources(CellClustering
     PRIVATE
         ${CELLCLUSTERING_SOURCES}
