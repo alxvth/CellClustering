@@ -36,7 +36,7 @@ TEST_CASE("runLouvain on the reference affinity graph", "[louvain]") {
     opt.louvainParams.qTol      = 1e-3;
     opt.louvainParams.timeLimit = 2000;
 
-    const Graph g        = test::fixedAffinity();
+    const Graph g         = test::fixedAffinity();
     const LouvainResult r = runLouvain(g, opt);
 
     const std::vector<IndexType>& communities = test::communities;
@@ -51,7 +51,7 @@ TEST_CASE("runLouvain on the reference affinity graph", "[louvain]") {
 
 TEST_CASE("runLouvain finds planted communities", "[louvain]") {
     const Options opt     = test::makeOptions(3);
-    const Graph g        = twoCliques(12);
+    const Graph g         = twoCliques(12);
     const LouvainResult r = runLouvain(g, opt);
 
     const double modularity = test::computeModularity(g, r.communities);
@@ -69,7 +69,7 @@ TEST_CASE("runLouvain finds planted communities", "[louvain]") {
 
 TEST_CASE("runLouvain is reproducible for a fixed seed", "[louvain]") {
     const Options opt = test::makeOptions(99);
-    const Graph g    = twoCliques(10);
+    const Graph g     = twoCliques(10);
     const auto a      = runLouvain(g, opt);
     const auto b      = runLouvain(g, opt);
     CHECK(a.communities == b.communities);
@@ -128,7 +128,7 @@ TEST_CASE("runLouvain edge cases", "[louvain]") {
 
     SECTION("isolated vertices stay singletons") {
         const Options opt = test::makeOptions(2);
-        const Graph g    = twoCliques(6, 2); // vertices 12, 13 have no edges
+        const Graph g     = twoCliques(6, 2); // vertices 12, 13 have no edges
         const auto r      = runLouvain(g, opt);
         REQUIRE(r.communities.size() == 14);
         CHECK(r.communities[12] != r.communities[13]);

@@ -85,7 +85,7 @@ TEST_CASE("jaccardKernel drops zero overlap and de-duplicates neighbour sets", "
                                     {{3, 0.0}, {3, 0.0}}, // N(2) = {3}   after de-duplication
                                     {{2, 0.0}, {2, 0.0}}, // N(3) = {2}   after de-duplication
                                 });
-    const Graph g = jaccardKernel(knn);
+    const Graph g  = jaccardKernel(knn);
     CHECK(g.size() == 4);
 
     const auto edges = edgesInOrder(g);

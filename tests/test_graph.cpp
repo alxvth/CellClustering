@@ -100,7 +100,7 @@ TEST_CASE("jaccardKernel: ring with k = 2 drops zero-overlap edges", "[graph][ja
                                     {{4, 0.1}, {0, 0.2}},
                                     {{0, 0.1}, {1, 0.2}},
                                 });
-    const Graph g = jaccardKernel(knn);
+    const Graph g  = jaccardKernel(knn);
     CHECK(g.size() == 5);
     // 1 / (2*2 - 1) = 1/3
     requireEdges(allEdgesOf(g), {{0, 1, 1.0 / 3}, {1, 2, 1.0 / 3}, {2, 3, 1.0 / 3}, {3, 4, 1.0 / 3}, {4, 0, 1.0 / 3}});
@@ -108,13 +108,13 @@ TEST_CASE("jaccardKernel: ring with k = 2 drops zero-overlap edges", "[graph][ja
 
 TEST_CASE("jaccardKernel: no overlap gives an edgeless graph with all vertices", "[graph][jaccard]") {
     const auto knn = makeKnn(1, {{{1, 1.0}}, {{0, 1.0}}, {{3, 1.0}}, {{2, 1.0}}});
-    const Graph g = jaccardKernel(knn);
+    const Graph g  = jaccardKernel(knn);
     CHECK(g.size() == 4);
     CHECK(test::numEntries(g) == 0);
 }
 
 TEST_CASE("jaccardKernel: edge direction is preserved (source = row, target = neighbour)", "[graph][jaccard]") {
-    const Graph g   = jaccardKernel(cliqueKnn(1, 3)); // k = 2, shared = 1, w = 1/3
+    const Graph g    = jaccardKernel(cliqueKnn(1, 3)); // k = 2, shared = 1, w = 1/3
     const auto edges = allEdgesOf(g);
     REQUIRE(edges.size() == 6);
     // both directions of every pair exist as separate edges

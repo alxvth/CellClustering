@@ -69,8 +69,10 @@ namespace {
             }
         }
 
-        std::ranges::sort(entries, [](const Entry& a, const Entry& b) { return a.hi != b.hi ? a.hi < b.hi : a.lo < b.lo; });
-        const auto dup = std::ranges::unique(entries, [](const Entry& a, const Entry& b) { return a.hi == b.hi && a.lo == b.lo; });
+        std::ranges::sort(entries,
+                          [](const Entry& a, const Entry& b) { return a.hi != b.hi ? a.hi < b.hi : a.lo < b.lo; });
+        const auto dup =
+            std::ranges::unique(entries, [](const Entry& a, const Entry& b) { return a.hi == b.hi && a.lo == b.lo; });
         entries.erase(dup.begin(), dup.end());
 
         EdgeInput in;
@@ -94,7 +96,7 @@ namespace {
     template <> VecGraph build<VecGraph>(const EdgeInput& in) {
         VecGraph g(in.n);
         for (std::size_t i = 0; i < in.edges.size(); ++i) {
-            const auto [u, v] = in.edges[i];
+            const auto [u, v]    = in.edges[i];
             const DistanceType w = in.weights[i];
             g[u].emplace_back(v, w);
             if (u != v) // self-loops are stored once
@@ -113,7 +115,7 @@ namespace {
 
     // ------------------------------------------------------------------ operations
     template <typename G> DistanceType sumEdgeWeights(const G& g) {
-        const auto wmap = weights(g);
+        const auto wmap  = weights(g);
         DistanceType sum = 0;
         for (auto [it, end] = boost::edges(g); it != end; ++it)
             sum += get(wmap, *it);
@@ -121,7 +123,7 @@ namespace {
     }
 
     template <typename G> DistanceType sumWeightedDegrees(const G& g) {
-        const auto wmap = weights(g);
+        const auto wmap  = weights(g);
         DistanceType sum = 0;
         for (auto [vi, vend] = boost::vertices(g); vi != vend; ++vi)
             for (auto [ei, eend] = boost::out_edges(*vi, g); ei != eend; ++ei)
@@ -161,9 +163,9 @@ TEST_CASE("Both graph representations agree", "[benchmark]") {
 }
 
 TEMPLATE_TEST_CASE("Graph representation benchmarks", "[benchmark]", AdjListGraph, VecGraph) {
-    const std::size_t n  = GENERATE(10'000, 50'000);
-    const EdgeInput in   = makeInput(n);
-    const TestType graph = build<TestType>(in);
+    const std::size_t n   = GENERATE(10'000, 50'000);
+    const EdgeInput in    = makeInput(n);
+    const TestType graph  = build<TestType>(in);
     const std::string tag = std::string(typeName<TestType>()) + " n=" + std::to_string(n) + ": ";
 
     BENCHMARK(tag + "construct") {
