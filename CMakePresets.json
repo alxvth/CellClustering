@@ -15,6 +15,7 @@
       "cacheVariables": {
         "CELLCLUSTERING_BUILD_TESTS": "ON",
         "CELLCLUSTERING_BUILD_EXAMPLES": "ON",
+        "CELLCLUSTERING_BUILD_BENCHMARKS": "ON",
         "CELLCLUSTERING_INSTALL": "ON",
         "CMAKE_INSTALL_PREFIX": "${sourceDir}/install/${presetName}"
       }

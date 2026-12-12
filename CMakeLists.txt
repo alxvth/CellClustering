@@ -7,6 +7,7 @@ cmake_minimum_required(VERSION 3.31)
 option(CELLCLUSTERING_BUILD_SHARED_LIBS "Build using shared libraries" ON)
 option(CELLCLUSTERING_BUILD_TESTS "Build the Catch2 test suite" OFF)
 option(CELLCLUSTERING_BUILD_EXAMPLES "Build the example program" OFF)
+option(CELLCLUSTERING_BUILD_BENCHMARKS "Build the Catch2 benchmarks" OFF)
 option(CELLCLUSTERING_INSTALL "Generate install rules" OFF)
 
 if(CELLCLUSTERING_BUILD_EXAMPLES)
@@ -17,6 +18,11 @@ endif()
 if(CELLCLUSTERING_BUILD_TESTS)
     list(APPEND VCPKG_MANIFEST_FEATURES "tests")
     message(STATUS "Adding vcpkg feature: tests")
+endif()
+
+if(CELLCLUSTERING_BUILD_BENCHMARKS)
+    list(APPEND VCPKG_MANIFEST_FEATURES "benchmarks")
+    message(STATUS "Adding vcpkg feature: benchmarks")
 endif()
 
 # -----------------------------------------------------------------------------
@@ -63,6 +69,7 @@ set(CELLCLUSTERING_SOURCES
 
 set(CELLCLUSTERING_HEADERS_INTERNAL
     src/knn_extension.hpp
+    src/graph_boost_adaptor.hpp
 )
 
 set(CELLCLUSTERING_HEADERS_API
@@ -139,6 +146,10 @@ endif()
 
 if(CELLCLUSTERING_BUILD_EXAMPLES)
     add_subdirectory(examples)
+endif()
+
+if(CELLCLUSTERING_BUILD_BENCHMARKS)
+    add_subdirectory(benchmarks)
 endif()
 
 # -----------------------------------------------------------------------------

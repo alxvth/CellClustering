@@ -26,6 +26,11 @@ namespace cellclustering {
     using IndexPair     = std::pair<IndexType, IndexType>;
     using IndexPairList = std::vector<IndexPair>;
 
+    // Weighted graph as one adjacency row per vertex: graph[i] holds {j, w} entries.
+    // Directed graphs store each entry i -> j once, in row i. Undirected graphs store
+    // every edge {i, j} in both rows (see graph_boost_adaptor.hpp).
+    using Graph = std::vector<EdgeList>;
+
 } // namespace cellclustering
 
 #endif // CELLCLUSTERING_BASIC_TYPES_HPP

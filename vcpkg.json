@@ -23,6 +23,12 @@
       "dependencies": [ 
         "stb"
       ]
+    },
+    "benchmarks": {
+      "description": "Dependencies for the benchmarks",
+      "dependencies": [
+        "catch2"
+      ]
     }
   },
   "overrides": [
