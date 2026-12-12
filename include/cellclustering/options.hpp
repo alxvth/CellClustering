@@ -57,10 +57,10 @@ namespace cellclustering {
         // ---- Community detection ----
         ClusteringAlgo clusteringAlgo = ClusteringAlgo::Louvain;
         LouvainParams louvainParams{};
-        bool directed              = false; // keep the asymmetric kNN graph
-        bool prune                 = false; // symmetrize with product instead of average (forces directed=false)
-        std::size_t minClusterSize = 10;    // clusters with size <= this get label std::numeric_limits<size_t>::max
-        bool jaccard               = true;  // Jaccard weights; false = Gaussian kernel (sigma = 1)
+        bool directed = false; // return the asymmetric kNN graph; clustering always uses its average symmetrization
+        bool prune    = false; // symmetrize with product instead of average (forces directed=false)
+        std::size_t minClusterSize = 10;   // clusters with size <= this get label std::numeric_limits<size_t>::max
+        bool jaccard               = true; // Jaccard weights; false = Gaussian kernel (sigma = 1)
         bool returnGraph           = true;
 
         // ---- knn ----

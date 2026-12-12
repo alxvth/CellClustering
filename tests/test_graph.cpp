@@ -28,24 +28,11 @@ namespace {
         return r;
     }
 
-    // All edges of g as (source, target, weight), sorted. source/target keep insertion order.
-    std::vector<WEdge> allEdgesOf(const BGraph& g) {
-        std::vector<WEdge> out;
-        const auto wmap = get(boost::edge_weight, g);
-        for (auto [it, end] = boost::edges(g); it != end; ++it)
-            out.emplace_back(boost::source(*it, g), boost::target(*it, g), wmap[*it]);
+    // All entries of g as (row, neighbour, weight), sorted.
+    std::vector<WEdge> allEdgesOf(const Graph& g) {
+        auto out = test::entriesOf(g);
         std::ranges::sort(out);
         return out;
-    }
-
-    BGraph buildGraph(const std::size_t n, const std::vector<WEdge>& es) {
-        IndexPairList pairs;
-        std::vector<DistanceType> w;
-        for (const auto& [a, b, x] : es) {
-            pairs.emplace_back(a, b);
-            w.push_back(x);
-        }
-        return BGraph(pairs.begin(), pairs.end(), w.begin(), n);
     }
 
     void requireEdges(const std::vector<WEdge>& actual, const std::vector<WEdge>& expected) {
@@ -82,22 +69,22 @@ namespace {
 
 TEST_CASE("jaccardKernel: empty input", "[graph][jaccard]") {
     SECTION("no rows") {
-        const BGraph g = jaccardKernel(makeKnn(3, {}));
-        CHECK(boost::num_vertices(g) == 0);
-        CHECK(boost::num_edges(g) == 0);
+        const Graph g = jaccardKernel(makeKnn(3, {}));
+        CHECK(g.size() == 0);
+        CHECK(test::numEntries(g) == 0);
     }
     SECTION("k == 0 keeps the vertices but has no edges") {
-        const BGraph g = jaccardKernel(makeKnn(0, std::vector<EdgeList>(3)));
-        CHECK(boost::num_vertices(g) == 3);
-        CHECK(boost::num_edges(g) == 0);
+        const Graph g = jaccardKernel(makeKnn(0, std::vector<EdgeList>(3)));
+        CHECK(g.size() == 3);
+        CHECK(test::numEntries(g) == 0);
     }
 }
 
 TEST_CASE("jaccardKernel: complete graph on 4 nodes (k = 3)", "[graph][jaccard]") {
     // N(i) = all other nodes. For edge i->j: |N(i) AND N(j)| = 2, so w = 2 / (2*3 - 2) = 0.5.
-    const BGraph g = jaccardKernel(cliqueKnn(1, 4));
-    CHECK(boost::num_vertices(g) == 4);
-    REQUIRE(boost::num_edges(g) == 12); // directed kNN edges stay separate (no merging)
+    const Graph g = jaccardKernel(cliqueKnn(1, 4));
+    CHECK(g.size() == 4);
+    REQUIRE(test::numEntries(g) == 12); // directed kNN edges stay separate (no merging)
     for (const auto& [a, b, w] : allEdgesOf(g)) {
         CHECK(a != b);
         CHECK(w == Approx(0.5));
@@ -113,21 +100,21 @@ TEST_CASE("jaccardKernel: ring with k = 2 drops zero-overlap edges", "[graph][ja
                                     {{4, 0.1}, {0, 0.2}},
                                     {{0, 0.1}, {1, 0.2}},
                                 });
-    const BGraph g = jaccardKernel(knn);
-    CHECK(boost::num_vertices(g) == 5);
+    const Graph g  = jaccardKernel(knn);
+    CHECK(g.size() == 5);
     // 1 / (2*2 - 1) = 1/3
     requireEdges(allEdgesOf(g), {{0, 1, 1.0 / 3}, {1, 2, 1.0 / 3}, {2, 3, 1.0 / 3}, {3, 4, 1.0 / 3}, {4, 0, 1.0 / 3}});
 }
 
 TEST_CASE("jaccardKernel: no overlap gives an edgeless graph with all vertices", "[graph][jaccard]") {
     const auto knn = makeKnn(1, {{{1, 1.0}}, {{0, 1.0}}, {{3, 1.0}}, {{2, 1.0}}});
-    const BGraph g = jaccardKernel(knn);
-    CHECK(boost::num_vertices(g) == 4);
-    CHECK(boost::num_edges(g) == 0);
+    const Graph g  = jaccardKernel(knn);
+    CHECK(g.size() == 4);
+    CHECK(test::numEntries(g) == 0);
 }
 
 TEST_CASE("jaccardKernel: edge direction is preserved (source = row, target = neighbour)", "[graph][jaccard]") {
-    const BGraph g   = jaccardKernel(cliqueKnn(1, 3)); // k = 2, shared = 1, w = 1/3
+    const Graph g    = jaccardKernel(cliqueKnn(1, 3)); // k = 2, shared = 1, w = 1/3
     const auto edges = allEdgesOf(g);
     REQUIRE(edges.size() == 6);
     // both directions of every pair exist as separate edges
@@ -147,8 +134,8 @@ TEST_CASE("jaccardKernel: weights are independent of neighbour order and distanc
 }
 
 TEST_CASE("jaccardKernel: weights lie in (0, 1]", "[graph][jaccard]") {
-    const BGraph g = jaccardKernel(cliqueKnn(2, 6));
-    REQUIRE(boost::num_edges(g) > 0);
+    const Graph g = jaccardKernel(cliqueKnn(2, 6));
+    REQUIRE(test::numEntries(g) > 0);
     for (const auto& [a, b, w] : allEdgesOf(g)) {
         CHECK(w > 0.0);
         CHECK(w <= 1.0);
@@ -162,23 +149,23 @@ TEST_CASE("jaccardKernel: weights lie in (0, 1]", "[graph][jaccard]") {
 TEST_CASE("gaussianKernel: invalid sigma returns graph without edges", "[graph][gaussian]") {
     const auto knn = makeKnn(1, {{{1, 1.0}}, {{0, 1.0}}});
 
-    const BGraph g1 = gaussianKernel(knn, 0.0);
-    CHECK(boost::num_vertices(g1) == knn.nRows());
-    CHECK(boost::num_edges(g1) == 0);
+    const Graph g1 = gaussianKernel(knn, 0.0);
+    CHECK(g1.size() == knn.nRows());
+    CHECK(test::numEntries(g1) == 0);
 
-    const BGraph g2 = gaussianKernel(knn, -1.0);
-    CHECK(boost::num_vertices(g2) == knn.nRows());
-    CHECK(boost::num_edges(g2) == 0);
+    const Graph g2 = gaussianKernel(knn, -1.0);
+    CHECK(g2.size() == knn.nRows());
+    CHECK(test::numEntries(g2) == 0);
 
-    const BGraph g3 = gaussianKernel(knn, std::numeric_limits<double>::quiet_NaN());
-    CHECK(boost::num_vertices(g3) == knn.nRows());
-    CHECK(boost::num_edges(g3) == 0);
+    const Graph g3 = gaussianKernel(knn, std::numeric_limits<double>::quiet_NaN());
+    CHECK(g3.size() == knn.nRows());
+    CHECK(test::numEntries(g3) == 0);
 }
 
 TEST_CASE("gaussianKernel: empty input", "[graph][gaussian]") {
-    const BGraph g = gaussianKernel(makeKnn(2, {}), 1.0);
-    CHECK(boost::num_vertices(g) == 0);
-    CHECK(boost::num_edges(g) == 0);
+    const Graph g = gaussianKernel(makeKnn(2, {}), 1.0);
+    CHECK(g.size() == 0);
+    CHECK(test::numEntries(g) == 0);
 }
 
 TEST_CASE("gaussianKernel: one edge per kNN entry with the expected weight", "[graph][gaussian]") {
@@ -190,8 +177,8 @@ TEST_CASE("gaussianKernel: one edge per kNN entry with the expected weight", "[g
 
     for (const double sigma : {0.5, 1.0, 2.5}) {
         INFO("sigma = " << sigma);
-        const BGraph g = gaussianKernel(knn, sigma);
-        CHECK(boost::num_vertices(g) == 3);
+        const Graph g = gaussianKernel(knn, sigma);
+        CHECK(g.size() == 3);
         requireEdges(allEdgesOf(g), {{0, 1, gauss(0.0, sigma)},
                                      {0, 2, gauss(1.0, sigma)},
                                      {1, 0, gauss(0.5, sigma)},
@@ -245,53 +232,56 @@ TEST_CASE("gaussianKernel: larger sigma flattens the weights", "[graph][gaussian
 
 TEST_CASE("symmetrize: empty graph", "[graph][symmetrize]") {
     for (const bool prune : {false, true}) {
-        const BGraph g = symmetrize(BGraph(0), prune);
-        CHECK(boost::num_vertices(g) == 0);
-        CHECK(boost::num_edges(g) == 0);
+        const Graph g = symmetrize(Graph(0), prune);
+        CHECK(g.size() == 0);
+        CHECK(test::numEntries(g) == 0);
     }
 }
 
 TEST_CASE("symmetrize: vertex count is preserved, including isolated vertices", "[graph][symmetrize]") {
-    const BGraph in = buildGraph(10, {{0, 1, 1.0}, {1, 0, 1.0}});
-    CHECK(boost::num_vertices(symmetrize(in, false)) == 10);
-    CHECK(boost::num_vertices(symmetrize(in, true)) == 10);
+    const Graph in = test::directedGraph(10, {{0, 1, 1.0}, {1, 0, 1.0}});
+    CHECK(symmetrize(in, false).size() == 10);
+    CHECK(symmetrize(in, true).size() == 10);
 }
 
 TEST_CASE("symmetrize (average): mutual edges are averaged", "[graph][symmetrize]") {
-    const BGraph in = buildGraph(3, {{0, 1, 2.0}, {1, 0, 4.0}});
-    // stored once at (row > col) = (1, 0), weight (2 + 4) / 2
-    requireEdges(allEdgesOf(symmetrize(in, false)), {{1, 0, 3.0}});
+    const Graph in = test::directedGraph(3, {{0, 1, 2.0}, {1, 0, 4.0}});
+    // one undirected edge {0, 1}, weight (2 + 4) / 2, stored in both rows
+    requireEdges(allEdgesOf(symmetrize(in, false)), {{0, 1, 3.0}, {1, 0, 3.0}});
 }
 
 TEST_CASE("symmetrize (average): one-directional edges are halved", "[graph][symmetrize]") {
-    const BGraph in = buildGraph(3, {{0, 1, 2.0}, {2, 1, 6.0}});
-    // 0->1 is upper (0 < 1): stored at (1, 0) with 0.5 * 2. 2->1 is lower: stored at (2, 1) with 0.5 * 6.
-    requireEdges(allEdgesOf(symmetrize(in, false)), {{1, 0, 1.0}, {2, 1, 3.0}});
+    const Graph in = test::directedGraph(3, {{0, 1, 2.0}, {2, 1, 6.0}});
+    requireEdges(test::lowerEdgesOf(symmetrize(in, false)), {{1, 0, 1.0}, {2, 1, 3.0}});
 }
 
 TEST_CASE("symmetrize (prune): only mutual edges survive, with product weight", "[graph][symmetrize]") {
-    const BGraph in = buildGraph(4, {{0, 1, 2.0}, {1, 0, 4.0}, {2, 3, 5.0}});
-    requireEdges(allEdgesOf(symmetrize(in, true)), {{1, 0, 8.0}});
+    const Graph in = test::directedGraph(4, {{0, 1, 2.0}, {1, 0, 4.0}, {2, 3, 5.0}});
+    requireEdges(test::lowerEdgesOf(symmetrize(in, true)), {{1, 0, 8.0}});
 }
 
 TEST_CASE("symmetrize: self-loops are removed", "[graph][symmetrize]") {
-    const BGraph in = buildGraph(3, {{0, 0, 5.0}, {1, 1, 5.0}, {0, 2, 1.0}, {2, 0, 1.0}});
+    const Graph in = test::directedGraph(3, {{0, 0, 5.0}, {1, 1, 5.0}, {0, 2, 1.0}, {2, 0, 1.0}});
     for (const bool prune : {false, true}) {
         const auto edges = allEdgesOf(symmetrize(in, prune));
-        REQUIRE(edges.size() == 1);
-        CHECK(std::get<0>(edges[0]) == 2);
-        CHECK(std::get<1>(edges[0]) == 0);
+        REQUIRE(edges.size() == 2); // {0, 2} in both rows
+        CHECK(std::get<0>(edges[0]) == 0);
+        CHECK(std::get<1>(edges[0]) == 2);
+        CHECK(std::get<0>(edges[1]) == 2);
+        CHECK(std::get<1>(edges[1]) == 0);
     }
 }
 
-TEST_CASE("symmetrize: output is the strict lower triangle with one edge per pair", "[graph][symmetrize]") {
-    const BGraph in = buildGraph(
+TEST_CASE("symmetrize: output stores every pair once in each of its rows", "[graph][symmetrize]") {
+    const Graph in = test::directedGraph(
         5, {{0, 1, 1.0}, {1, 0, 1.0}, {1, 2, 1.0}, {3, 2, 1.0}, {2, 3, 1.0}, {4, 0, 1.0}, {0, 4, 1.0}, {4, 4, 1.0}});
     for (const bool prune : {false, true}) {
-        const auto edges = allEdgesOf(symmetrize(in, prune));
+        INFO("prune = " << prune);
+        const Graph sym = symmetrize(in, prune);
+        CHECK(test::isSymmetric(sym));
         std::map<std::pair<IndexType, IndexType>, int> count;
-        for (const auto& [a, b, w] : edges) {
-            CHECK(a > b);
+        for (const auto& [a, b, w] : test::entriesOf(sym)) {
+            CHECK(a != b);
             ++count[{a, b}];
         }
         for (const auto& kv : count)
@@ -299,21 +289,31 @@ TEST_CASE("symmetrize: output is the strict lower triangle with one edge per pai
     }
 }
 
+TEST_CASE("symmetrize: rows are sorted by neighbour index", "[graph][symmetrize]") {
+    const Graph in = test::directedGraph(
+        6, {{5, 0, 1.0}, {2, 4, 1.0}, {0, 3, 1.0}, {3, 5, 1.0}, {1, 3, 1.0}, {4, 3, 1.0}, {3, 2, 1.0}, {0, 1, 1.0}});
+    for (const bool prune : {false, true}) {
+        INFO("prune = " << prune);
+        for (const auto& row : symmetrize(in, prune))
+            CHECK(std::ranges::is_sorted(row, {}, &EdgeEntry::first));
+    }
+}
+
 TEST_CASE("symmetrize: repeated entries for the same pair are summed per side", "[graph][symmetrize]") {
     // two upper entries (2 + 3) and one lower entry (4)
-    const BGraph in = buildGraph(2, {{0, 1, 2.0}, {0, 1, 3.0}, {1, 0, 4.0}});
-    requireEdges(allEdgesOf(symmetrize(in, false)), {{1, 0, 0.5 * (4.0 + 5.0)}});
-    requireEdges(allEdgesOf(symmetrize(in, true)), {{1, 0, 4.0 * 5.0}});
+    const Graph in = test::directedGraph(2, {{0, 1, 2.0}, {0, 1, 3.0}, {1, 0, 4.0}});
+    requireEdges(test::lowerEdgesOf(symmetrize(in, false)), {{1, 0, 0.5 * (4.0 + 5.0)}});
+    requireEdges(test::lowerEdgesOf(symmetrize(in, true)), {{1, 0, 4.0 * 5.0}});
 }
 
 TEST_CASE("symmetrize: zero-weight results are dropped", "[graph][symmetrize]") {
-    const BGraph in = buildGraph(2, {{0, 1, 0.0}, {1, 0, 0.0}});
-    CHECK(boost::num_edges(symmetrize(in, false)) == 0);
-    CHECK(boost::num_edges(symmetrize(in, true)) == 0);
+    const Graph in = test::directedGraph(2, {{0, 1, 0.0}, {1, 0, 0.0}});
+    CHECK(test::numEntries(symmetrize(in, false)) == 0);
+    CHECK(test::numEntries(symmetrize(in, true)) == 0);
 }
 
 TEST_CASE("symmetrize: does not modify its input", "[graph][symmetrize]") {
-    const BGraph in   = buildGraph(3, {{0, 1, 2.0}, {1, 0, 4.0}, {2, 1, 1.0}});
+    const Graph in    = test::directedGraph(3, {{0, 1, 2.0}, {1, 0, 4.0}, {2, 1, 1.0}});
     const auto before = allEdgesOf(in);
     (void)symmetrize(in, false);
     (void)symmetrize(in, true);
@@ -327,24 +327,25 @@ TEST_CASE("symmetrize: result is symmetric in the input direction", "[graph][sym
     for (const auto& [a, b, w] : fwd)
         rev.emplace_back(b, a, w);
     for (const bool prune : {false, true})
-        requireEdges(allEdgesOf(symmetrize(buildGraph(3, fwd), prune)),
-                     allEdgesOf(symmetrize(buildGraph(3, rev), prune)));
+        requireEdges(allEdgesOf(symmetrize(test::directedGraph(3, fwd), prune)),
+                     allEdgesOf(symmetrize(test::directedGraph(3, rev), prune)));
 }
 
 TEST_CASE("symmetrize: jaccard kernel on a symmetric kNN graph", "[graph][pipeline]") {
     const auto knn = cliqueKnn(2, 4); // nodes 0-3 and 4-7, k = 3
 
-    const BGraph jac = jaccardKernel(knn); // 24 directed edges, each 0.5
-    REQUIRE(boost::num_edges(jac) == 24);
+    const Graph jac = jaccardKernel(knn); // 24 directed edges, each 0.5
+    REQUIRE(test::numEntries(jac) == 24);
 
     for (const bool prune : {false, true}) {
         INFO("prune = " << prune);
-        const BGraph sym = symmetrize(jac, prune);
+        const Graph sym = symmetrize(jac, prune);
+        CHECK(test::isSymmetric(sym));
         // 6 undirected pairs per clique. Average: 0.5. Prune: 0.5 * 0.5 = 0.25.
-        REQUIRE(boost::num_edges(sym) == 12);
+        const auto edges = test::lowerEdgesOf(sym);
+        REQUIRE(edges.size() == 12);
         const double expectedW = prune ? 0.25 : 0.5;
-        for (const auto& [a, b, w] : allEdgesOf(sym)) {
-            CHECK(a > b);
+        for (const auto& [a, b, w] : edges) {
             CHECK((a / 4) == (b / 4)); // no cross-clique edges
             CHECK(w == Approx(expectedW));
         }
@@ -355,10 +356,12 @@ TEST_CASE("symmetrize: jaccard kernel on a symmetric kNN graph", "[graph][pipeli
 }
 
 TEST_CASE("symmetrize: gaussian kernel on a symmetric kNN graph", "[graph][pipeline]") {
-    const auto knn   = cliqueKnn(2, 3); // all distances == 1, k = 2
-    const BGraph sym = symmetrize(gaussianKernel(knn, 1.0), false);
-    REQUIRE(boost::num_edges(sym) == 6);
-    for (const auto& [a, b, w] : allEdgesOf(sym))
+    const auto knn  = cliqueKnn(2, 3); // all distances == 1, k = 2
+    const Graph sym = symmetrize(gaussianKernel(knn, 1.0), false);
+    CHECK(test::isSymmetric(sym));
+    const auto edges = test::lowerEdgesOf(sym);
+    REQUIRE(edges.size() == 6);
+    for (const auto& [a, b, w] : edges)
         CHECK(w == Approx(gauss(1.0, 1.0)));
     CHECK(test::computeModularity(sym, {0, 0, 0, 1, 1, 1}) == Approx(0.5));
 }

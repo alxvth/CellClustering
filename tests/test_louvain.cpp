@@ -17,26 +17,16 @@ namespace {
 
     using WEdge = std::tuple<IndexType, IndexType, DistanceType>;
 
-    BGraph buildGraph(const std::size_t n, const std::vector<WEdge>& es) {
-        IndexPairList pairs;
-        std::vector<DistanceType> w;
-        for (const auto& [a, b, x] : es) {
-            pairs.emplace_back(a, b);
-            w.push_back(x);
-        }
-        return BGraph(pairs.begin(), pairs.end(), w.begin(), n);
-    }
-
     // Two cliques of `size` vertices (weight 1) joined by a single weak bridge (weight 0.1).
     // Vertices 0..size-1 and size..2*size-1. `extraVertices` adds isolated vertices at the end.
-    BGraph twoCliques(const std::size_t size, const std::size_t extraVertices = 0) {
+    Graph twoCliques(const std::size_t size, const std::size_t extraVertices = 0) {
         std::vector<WEdge> es;
         for (std::size_t c = 0; c < 2; ++c)
             for (std::size_t i = 0; i < size; ++i)
                 for (std::size_t j = 0; j < i; ++j)
                     es.emplace_back(c * size + i, c * size + j, 1.0);
         es.emplace_back(size, 0, 0.1); // single weak bridge
-        return buildGraph(2 * size + extraVertices, es);
+        return test::undirectedGraph(2 * size + extraVertices, es);
     }
 
 } // namespace
@@ -46,8 +36,7 @@ TEST_CASE("runLouvain on the reference affinity graph", "[louvain]") {
     opt.louvainParams.qTol      = 1e-3;
     opt.louvainParams.timeLimit = 2000;
 
-    // fixedAffinity() must now return a BGraph (see note on the reference graph).
-    const BGraph g        = test::fixedAffinity();
+    const Graph g         = test::fixedAffinity();
     const LouvainResult r = runLouvain(g, opt);
 
     const std::vector<IndexType>& communities = test::communities;
@@ -62,7 +51,7 @@ TEST_CASE("runLouvain on the reference affinity graph", "[louvain]") {
 
 TEST_CASE("runLouvain finds planted communities", "[louvain]") {
     const Options opt     = test::makeOptions(3);
-    const BGraph g        = twoCliques(12);
+    const Graph g         = twoCliques(12);
     const LouvainResult r = runLouvain(g, opt);
 
     const double modularity = test::computeModularity(g, r.communities);
@@ -80,7 +69,7 @@ TEST_CASE("runLouvain finds planted communities", "[louvain]") {
 
 TEST_CASE("runLouvain is reproducible for a fixed seed", "[louvain]") {
     const Options opt = test::makeOptions(99);
-    const BGraph g    = twoCliques(10);
+    const Graph g     = twoCliques(10);
     const auto a      = runLouvain(g, opt);
     const auto b      = runLouvain(g, opt);
     CHECK(a.communities == b.communities);
@@ -89,7 +78,7 @@ TEST_CASE("runLouvain is reproducible for a fixed seed", "[louvain]") {
 }
 
 TEST_CASE("runLouvain restart policy", "[louvain]") {
-    const BGraph g = twoCliques(8);
+    const Graph g = twoCliques(8);
 
     SECTION("maxRuns caps the number of restarts") {
         Options opt               = test::makeOptions(5);
@@ -128,18 +117,18 @@ TEST_CASE("runLouvain restart policy", "[louvain]") {
 
 TEST_CASE("runLouvain edge cases", "[louvain]") {
     SECTION("graph without vertices") {
-        const auto r = runLouvain(BGraph(0), Options{});
+        const auto r = runLouvain(Graph(0), Options{});
         CHECK(r.communities.empty());
     }
 
     SECTION("graph without edges: every vertex alone") {
-        const auto r = runLouvain(BGraph(4), Options{});
+        const auto r = runLouvain(Graph(4), Options{});
         CHECK(r.communities == std::vector<IndexType>{0, 1, 2, 3});
     }
 
     SECTION("isolated vertices stay singletons") {
         const Options opt = test::makeOptions(2);
-        const BGraph g    = twoCliques(6, 2); // vertices 12, 13 have no edges
+        const Graph g     = twoCliques(6, 2); // vertices 12, 13 have no edges
         const auto r      = runLouvain(g, opt);
         REQUIRE(r.communities.size() == 14);
         CHECK(r.communities[12] != r.communities[13]);
@@ -155,7 +144,7 @@ TEST_CASE("runLouvain edge cases", "[louvain]") {
                     es.emplace_back(c * 5 + i, c * 5 + j, 1.0);
         es.emplace_back(5, 0, 0.1);
         es.emplace_back(1, 7, 0.0); // zero-weight edge across the cliques
-        const BGraph g = buildGraph(10, es);
+        const Graph g = test::undirectedGraph(10, es);
 
         LouvainResult r;
         REQUIRE_NOTHROW(r = runLouvain(g, opt));

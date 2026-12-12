@@ -7,6 +7,7 @@ cmake_minimum_required(VERSION 3.31)
 option(CELLCLUSTERING_BUILD_SHARED_LIBS "Build using shared libraries" ON)
 option(CELLCLUSTERING_BUILD_TESTS "Build the Catch2 test suite" OFF)
 option(CELLCLUSTERING_BUILD_EXAMPLES "Build the example program" OFF)
+option(CELLCLUSTERING_BUILD_BENCHMARKS "Build the Catch2 benchmarks" OFF)
 option(CELLCLUSTERING_INSTALL "Generate install rules" OFF)
 
 if(CELLCLUSTERING_BUILD_EXAMPLES)
@@ -17,6 +18,11 @@ endif()
 if(CELLCLUSTERING_BUILD_TESTS)
     list(APPEND VCPKG_MANIFEST_FEATURES "tests")
     message(STATUS "Adding vcpkg feature: tests")
+endif()
+
+if(CELLCLUSTERING_BUILD_BENCHMARKS)
+    list(APPEND VCPKG_MANIFEST_FEATURES "benchmarks")
+    message(STATUS "Adding vcpkg feature: benchmarks")
 endif()
 
 # -----------------------------------------------------------------------------
@@ -46,9 +52,9 @@ find_package(Threads REQUIRED)
 # -----------------------------------------------------------------------------
 
 if(CELLCLUSTERING_BUILD_SHARED_LIBS)
-  add_library(CellClustering SHARED ${sources})
+  add_library(CellClustering SHARED)
 else()
-  add_library(CellClustering STATIC ${sources})
+  add_library(CellClustering STATIC)
 endif()
 
 add_library(CellClustering::CellClustering ALIAS CellClustering)
@@ -63,9 +69,11 @@ set(CELLCLUSTERING_SOURCES
 
 set(CELLCLUSTERING_HEADERS_INTERNAL
     src/knn_extension.hpp
+    src/graph_boost_adaptor.hpp
 )
 
 set(CELLCLUSTERING_HEADERS_API
+    include/cellclustering/basic_types.hpp
     include/cellclustering/cellclustering.hpp
     include/cellclustering/graph.hpp
     include/cellclustering/louvain.hpp
@@ -74,6 +82,7 @@ set(CELLCLUSTERING_HEADERS_API
     include/cellclustering/phenograph.hpp
     include/cellclustering/types.hpp
 )
+
 target_sources(CellClustering
     PRIVATE
         ${CELLCLUSTERING_SOURCES}
@@ -103,9 +112,8 @@ target_compile_features(CellClustering
 )
 
 target_link_libraries(CellClustering 
-    PUBLIC 
-        Boost::graph
     PRIVATE 
+        Boost::graph
         Boost::unordered
         knncolle::knncolle_annoy
         knncolle::knncolle_hnsw
@@ -137,6 +145,10 @@ endif()
 
 if(CELLCLUSTERING_BUILD_EXAMPLES)
     add_subdirectory(examples)
+endif()
+
+if(CELLCLUSTERING_BUILD_BENCHMARKS)
+    add_subdirectory(benchmarks)
 endif()
 
 # -----------------------------------------------------------------------------
