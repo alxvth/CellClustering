@@ -109,7 +109,8 @@ namespace {
         return q;
     }
 
-    // RB (configuration null model) straight from the edge list: sum_c [e_c - gamma * K_c^2 / 4m]
+    // RB (configuration null model) straight from the edge list, summed over ordered vertex pairs:
+    // sum_ij (A_ij - gamma k_i k_j / 2m) delta(c_i, c_j) = sum_c [2 e_c - gamma * K_c^2 / 2m]
     // (a self-loop counts once in e_c and m, twice in its vertex's degree).
     double rbOf(const std::size_t n, const std::vector<WEdge>& es, const std::vector<IndexType>& c,
                 const double gamma) {
@@ -121,14 +122,14 @@ namespace {
             degree[b] += w;
             m += w;
             if (c[a] == c[b])
-                q += w;
+                q += 2.0 * w;
         }
         if (m == 0.0)
             return 0.0;
         for (std::size_t i = 0; i < n; ++i)
             total[c[i]] += degree[i];
         for (const auto& [label, tot] : total)
-            q -= gamma * tot * tot / (4.0 * m);
+            q -= gamma * tot * tot / (2.0 * m);
         return q;
     }
 
@@ -618,7 +619,7 @@ TEMPLATE_TEST_CASE("leiden_clustering with CPM: more iterations never lower the 
 // ==================================================================== boost::reichardt_bornholdt
 
 TEMPLATE_TEST_CASE("reichardt_bornholdt quality and gain", "[leiden][rb]", AdjListGraph, Graph) {
-    SECTION("quality matches the definition, self-loop included; gamma = 1 is m * modularity") {
+    SECTION("quality matches the definition, self-loop included; gamma = 1 is 2m * modularity") {
         const std::vector<WEdge> es{{0, 1, 2.0}, {1, 2, 1.0}, {2, 2, 0.5}, {2, 3, 1.0}, {3, 4, 0.25}};
         const TestType g = build<TestType>(5, es);
         for (const std::vector<IndexType>& c :
@@ -629,16 +630,16 @@ TEMPLATE_TEST_CASE("reichardt_bornholdt quality and gain", "[leiden][rb]", AdjLi
                 CHECK(boost::reichardt_bornholdt{gamma}.quality(g, cmap, weights(g)) ==
                       Approx(rbOf(5, es, c, gamma)).margin(1e-12));
             CHECK(boost::reichardt_bornholdt{}.quality(g, cmap, weights(g)) ==
-                  Approx(totalWeight(es) * modularityOf(5, es, c)).margin(1e-12));
+                  Approx(2.0 * totalWeight(es) * modularityOf(5, es, c)).margin(1e-12));
         }
-        // m = 4.75, degrees 2, 3, 3, 1.25, 0.25. {0,1}: 2 - 25/19; {2,3}: 1.5 - 4.25^2/19; {4}: -0.25^2/19
+        // m = 4.75, degrees 2, 3, 3, 1.25, 0.25. {0,1}: 4 - 25/9.5; {2,3}: 3 - 4.25^2/9.5; {4}: -0.25^2/9.5
         const std::vector<IndexType> c{0, 0, 1, 1, 2};
         const auto cmap = boost::make_iterator_property_map(c.begin(), boost::get(boost::vertex_index, g));
         CHECK(boost::reichardt_bornholdt{}.quality(g, cmap, weights(g)) ==
-              Approx(3.5 - (25.0 + 4.25 * 4.25 + 0.0625) / 19.0).margin(1e-12));
+              Approx(7.0 - (25.0 + 4.25 * 4.25 + 0.0625) / 9.5).margin(1e-12));
     }
 
-    SECTION("gain is the quality change of moving a vertex out of its community and into another") {
+    SECTION("gain is half the quality change of moving a vertex out of its community and into another") {
         const double gamma = 1.7;
         const boost::reichardt_bornholdt f{gamma};
         const std::size_t n = 60;
@@ -678,7 +679,7 @@ TEMPLATE_TEST_CASE("reichardt_bornholdt quality and gain", "[leiden][rb]", AdjLi
 
                 std::vector<IndexType> moved(isolated);
                 moved[v] = target;
-                CHECK(rbOf(n, es, moved, gamma) - q0 == Approx(gain).margin(1e-9));
+                CHECK(rbOf(n, es, moved, gamma) - q0 == Approx(2.0 * gain).margin(1e-9));
             }
         }
     }
@@ -686,7 +687,7 @@ TEMPLATE_TEST_CASE("reichardt_bornholdt quality and gain", "[leiden][rb]", AdjLi
 
 TEMPLATE_TEST_CASE("leiden_clustering with RB at gamma = 1 reproduces modularity", "[leiden][rb]", AdjListGraph,
                    Graph) {
-    // Same gains (bit for bit) and the same random numbers: the same partition, and H = m * Q.
+    // Same gains (bit for bit) and the same random numbers: the same partition, and H = 2m * Q.
     const std::uint64_t seed = GENERATE(1u, 2u, 3u, 4u, 5u);
     const std::size_t n      = 300;
     const auto es            = plantedPartition(n, 6, 4, 0.5, seed);
@@ -696,7 +697,7 @@ TEMPLATE_TEST_CASE("leiden_clustering with RB at gamma = 1 reproduces modularity
     const Clustering rb         = leidenRb(g, 1.0, seed);
 
     CHECK(rb.communities == modularity.communities);
-    CHECK(rb.Q == Approx(totalWeight(es) * modularity.Q).margin(1e-9));
+    CHECK(rb.Q == Approx(2.0 * totalWeight(es) * modularity.Q).margin(1e-9));
     CHECK(rb.Q == Approx(rbOf(n, es, rb.communities, 1.0)).margin(1e-9));
 }
 
@@ -723,7 +724,7 @@ TEMPLATE_TEST_CASE("leiden_clustering with RB: the resolution overcomes modulari
 
     const Clustering zero = leidenRb(g, 0.0, 7); // no penalty: the whole (connected) ring
     CHECK(test::nDistinct(zero.communities) == 1);
-    CHECK(zero.Q == Approx(totalWeight(es)).margin(1e-9));
+    CHECK(zero.Q == Approx(2.0 * totalWeight(es)).margin(1e-9));
 }
 
 TEMPLATE_TEST_CASE("leiden_clustering with RB iterated until stable leaves no improving single-vertex move",
@@ -840,7 +841,7 @@ TEST_CASE("runLeiden with RB", "[leiden][rb]") {
         const auto modularity    = runLeiden(g, opt);
         CHECK(rb.communities == modularity.communities);
         CHECK(rb.runs == modularity.runs);
-        CHECK(rb.Q == Approx(totalWeight(es) * modularity.Q).margin(1e-9));
+        CHECK(rb.Q == Approx(2.0 * totalWeight(es) * modularity.Q).margin(1e-9));
     }
 
     SECTION("a larger gamma resolves small communities") {

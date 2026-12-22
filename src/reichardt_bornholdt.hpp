@@ -8,7 +8,7 @@
 // Reichardt-Bornholdt Potts model (RB) with the configuration null model, with the same interface as
 // boost::newman_and_girvan in <boost/graph/louvain_quality_functions.hpp>:
 //
-//   H = sum_c [ e_c - gamma * K_c^2 / (4m) ]
+//   H = sum_ij (A_ij - gamma k_i k_j / 2m) delta(c_i, c_j) = sum_c [ 2 e_c - gamma * K_c^2 / (2m) ]
 //
 // e_c is the total weight of the edges inside community c (a self-loop counts once), K_c the sum of the
 // weighted degrees in c (a self-loop adds twice its weight), m the total edge weight and gamma the
@@ -17,10 +17,12 @@
 //   J. Reichardt, S. Bornholdt (2006). Statistical mechanics of community detection.
 //   Physical Review E 74, 016110.
 //
-// Like constant_potts_model, H sums over unordered vertex pairs. The ordered-pair form
-// sum_ij (A_ij - gamma k_i k_j / 2m) delta(c_i, c_j), which leidenalg's RBConfigurationVertexPartition
-// reports, is 2H; both have the same optima. With gamma = 1, H = m * modularity, and gain() equals
-// newman_and_girvan's, so both give the same partitions.
+// H sums over ordered vertex pairs, as on Wikipedia and in leidenalg's RBConfigurationVertexPartition,
+// whose quality() it equals on undirected graphs. With gamma = 1, H = 2m * modularity.
+//
+// gain() is half the change of H (the change per unordered pair), the same units as newman_and_girvan's
+// and constant_potts_model's gains, so theta in leiden_clustering means the same for all three. With
+// gamma = 1 it is bit-identical to newman_and_girvan's, so both give the same partitions.
 //
 // IMPORTANT: include graph_boost_adaptor.hpp BEFORE this header (two-phase lookup).
 #ifndef CELLCLUSTERING_REICHARDT_BORNHOLDT_HPP
@@ -143,7 +145,7 @@ namespace boost {
             put(tot, new_comm, get(tot, new_comm) + k_v);
         }
 
-        /// @brief Change of H when a vertex of degree k_v, not in any community, joins target_comm:
+        /// @brief Half the change of H when a vertex of degree k_v, not in any community, joins target_comm:
         /// k_v_in_target - gamma k_v K_C / 2m. Computed as newman_and_girvan's gain scaled by gamma, so
         /// that gamma = 1 gives bit-identical gains.
         template <typename CommunityTotMap, typename CommunityType, typename WeightType>
@@ -156,10 +158,10 @@ namespace boost {
         }
 
     private:
-        /// e_c - gamma K_c^2 / 4m, from in = 2 e_c and tot = K_c
+        /// 2 e_c - gamma K_c^2 / 2m, from in = 2 e_c and tot = K_c
         template <typename WeightType>
         WeightType term(const WeightType in, const WeightType tot, const WeightType m) const {
-            return in / WeightType(2) - static_cast<WeightType>(resolution) * tot * tot / (WeightType(4) * m);
+            return in - static_cast<WeightType>(resolution) * tot * tot / (WeightType(2) * m);
         }
     };
 

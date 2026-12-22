@@ -27,7 +27,7 @@ namespace cellclustering {
     // Quality function optimized by Leiden
     enum class LeidenQuality {
         Modularity, // Newman-Girvan modularity
-        RB,         // Reichardt-Bornholdt, configuration null model: sum_c [e_c - resolution * K_c^2 / 4m]
+        RB,         // Reichardt-Bornholdt, configuration null model: sum_c [2 e_c - resolution * K_c^2 / 2m]
         CPM         // Constant Potts Model: sum_c [e_c - resolution * binom(n_c, 2)]
     };
 
