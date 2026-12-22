@@ -110,6 +110,7 @@ TEST_CASE("findNeighbors: Approximate Recall vs. BruteForce", "[knn][recall]") {
     approxOpt.nnMethod        = approxMethod;
     approxOpt.nnMetric        = metric;
     approxOpt.k               = k;
+    approxOpt.hnsw.efSearch   = 25; // to ensure larger recall
     const KnnResult approxRes = findNeighbors(dataView, approxOpt);
 
     // 3. Compute Recall@k across all points
