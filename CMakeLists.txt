@@ -61,6 +61,7 @@ add_library(CellClustering::CellClustering ALIAS CellClustering)
 
 set(CELLCLUSTERING_SOURCES
     src/graph.cpp
+    src/leiden.cpp
     src/louvain.cpp
     src/neighbors.cpp
     src/options.cpp
@@ -70,12 +71,14 @@ set(CELLCLUSTERING_SOURCES
 set(CELLCLUSTERING_HEADERS_INTERNAL
     src/knn_extension.hpp
     src/graph_boost_adaptor.hpp
+    src/leiden_clustering.hpp
 )
 
 set(CELLCLUSTERING_HEADERS_API
     include/cellclustering/basic_types.hpp
     include/cellclustering/cellclustering.hpp
     include/cellclustering/graph.hpp
+    include/cellclustering/leiden.hpp
     include/cellclustering/louvain.hpp
     include/cellclustering/neighbors.hpp
     include/cellclustering/options.hpp

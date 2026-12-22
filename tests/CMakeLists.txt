@@ -3,6 +3,7 @@ find_package(Catch2 3 REQUIRED)
 add_executable(CellClusteringTests
     test_distances.cpp
     test_graph.cpp
+    test_leiden.cpp
     test_louvain.cpp
     test_neighbors.cpp
     test_phenograph.cpp

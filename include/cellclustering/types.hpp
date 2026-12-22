@@ -59,7 +59,7 @@ namespace cellclustering {
         };
     };
 
-    struct LouvainResult {
+    struct CommunitiesResult {
         std::vector<IndexType> communities; // labels 0..C-1
         double Q = 0;                       // modularity value
         int runs = 0;
@@ -73,7 +73,7 @@ namespace cellclustering {
         // Kernel graph: directed kNN rows if opt.directed, otherwise the symmetric graph
         // (every edge stored in both rows) that community detection ran on.
         std::optional<Graph> graph;
-        // Modularity of the (unfiltered) Louvain partition on `graph` (on its symmetrization if
+        // Modularity of the (unfiltered) Louvain or Leiden partition on `graph` (on its symmetrization if
         // directed); NaN if no clustering was run.
         double Q = 0;
     };

@@ -22,8 +22,7 @@ namespace cellclustering {
     enum class NNMethod { HNSW, Annoy, KMKNN, BruteForce };
 
     // Community detection algorithm
-    // TODO: add Leiden
-    enum class ClusteringAlgo { Louvain };
+    enum class ClusteringAlgo { Louvain, Leiden };
 
     std::string_view toString(Metric m) noexcept;
     std::string_view toString(NNMethod m) noexcept;
@@ -52,11 +51,26 @@ namespace cellclustering {
         int patience     = 20;
     };
 
+    struct LeidenParams {
+        // Randomness of the refinement phase (theta in Traag et al. 2019), in units of edge weight.
+        // 0 makes the refinement greedy.
+        double theta = 0.01;
+        // Iterations per run; each one after the first starts from the previous result.
+        // -1: iterate until the partition no longer changes (no single vertex can then improve Q by moving).
+        int nIterations = -1;
+        // Restart policy, as for Louvain
+        double qTol      = 1e-3;
+        double timeLimit = 2000; // seconds
+        int maxRuns      = 100;
+        int patience     = 20;
+    };
+
     // Main settings
     struct Options {
         // ---- Community detection ----
         ClusteringAlgo clusteringAlgo = ClusteringAlgo::Louvain;
         LouvainParams louvainParams{};
+        LeidenParams leidenParams{};
         bool directed = false; // return the asymmetric kNN graph; clustering always uses its average symmetrization
         bool prune    = false; // symmetrize with product instead of average (forces directed=false)
         std::size_t minClusterSize = 10;   // clusters with size <= this get label std::numeric_limits<size_t>::max
@@ -72,7 +86,7 @@ namespace cellclustering {
         KMKNNParams kmknn{};
 
         // ---- extras ----
-        std::optional<std::uint64_t> seed; // seeds ANN builds and Louvain restarts
+        std::optional<std::uint64_t> seed; // seeds ANN builds and Louvain/Leiden restarts
         bool verbose = false;              // progress messages on stderr
         int nJobs    = -1;                 // -1 all cores; < -1: n_cpus + 1 + n_jobs
     };

@@ -36,8 +36,8 @@ TEST_CASE("runLouvain on the reference affinity graph", "[louvain]") {
     opt.louvainParams.qTol      = 1e-3;
     opt.louvainParams.timeLimit = 2000;
 
-    const Graph g         = test::fixedAffinity();
-    const LouvainResult r = runLouvain(g, opt);
+    const Graph g             = test::fixedAffinity();
+    const CommunitiesResult r = runLouvain(g, opt);
 
     const std::vector<IndexType>& communities = test::communities;
 
@@ -50,9 +50,9 @@ TEST_CASE("runLouvain on the reference affinity graph", "[louvain]") {
 }
 
 TEST_CASE("runLouvain finds planted communities", "[louvain]") {
-    const Options opt     = test::makeOptions(3);
-    const Graph g         = twoCliques(12);
-    const LouvainResult r = runLouvain(g, opt);
+    const Options opt         = test::makeOptions(3);
+    const Graph g             = twoCliques(12);
+    const CommunitiesResult r = runLouvain(g, opt);
 
     const double modularity = test::computeModularity(g, r.communities);
 
@@ -146,7 +146,7 @@ TEST_CASE("runLouvain edge cases", "[louvain]") {
         es.emplace_back(1, 7, 0.0); // zero-weight edge across the cliques
         const Graph g = test::undirectedGraph(10, es);
 
-        LouvainResult r;
+        CommunitiesResult r;
         REQUIRE_NOTHROW(r = runLouvain(g, opt));
         REQUIRE(r.communities.size() == 10);
         CHECK(test::nDistinct(r.communities) == 2);

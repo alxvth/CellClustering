@@ -9,6 +9,7 @@
 #define CELLCLUSTERING_CELLCLUSTERING_HPP
 
 #include "cellclustering/graph.hpp"
+#include "cellclustering/leiden.hpp"
 #include "cellclustering/louvain.hpp"
 #include "cellclustering/neighbors.hpp"
 #include "cellclustering/options.hpp"

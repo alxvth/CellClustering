@@ -26,3 +26,29 @@ if(MSVC)
 else()
     target_compile_options(CellClusteringExampleBlobs PRIVATE -Wall -Wextra -Wpedantic)
 endif()
+
+# -----------------------------------------------------------------------------
+# Example: Leiden vs. Louvain
+# -----------------------------------------------------------------------------
+add_executable(CellClusteringExampleLeidenLouvain example_leiden_louvain.cpp)
+
+target_include_directories(CellClusteringExampleLeidenLouvain
+    PRIVATE
+        ${Stb_INCLUDE_DIR}
+)
+
+target_link_libraries(CellClusteringExampleLeidenLouvain
+    PRIVATE
+        CellClustering::CellClustering
+)
+
+target_compile_features(CellClusteringExampleLeidenLouvain
+    PUBLIC
+        cxx_std_20
+)
+
+if(MSVC)
+    target_compile_options(CellClusteringExampleLeidenLouvain PRIVATE /MP /W4 /Zc:__cplusplus /Zc:preprocessor)
+else()
+    target_compile_options(CellClusteringExampleLeidenLouvain PRIVATE -Wall -Wextra -Wpedantic)
+endif()

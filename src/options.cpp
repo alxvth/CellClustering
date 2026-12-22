@@ -42,6 +42,7 @@ namespace {
     bool isValid(const ClusteringAlgo a) noexcept {
         switch (a) {
         case ClusteringAlgo::Louvain:
+        case ClusteringAlgo::Leiden:
             return true;
         }
         return false;
@@ -81,6 +82,8 @@ namespace cellclustering {
         switch (a) {
         case ClusteringAlgo::Louvain:
             return "louvain";
+        case ClusteringAlgo::Leiden:
+            return "leiden";
         }
         return "unknown";
     }
@@ -111,6 +114,14 @@ namespace cellclustering {
         require(lv.timeLimit > 0, "louvainParams.timeLimit must be > 0"); // false for NaN; +inf means no limit
         require(lv.maxRuns >= 1, "louvainParams.maxRuns must be >= 1");
         require(lv.patience >= 1, "louvainParams.patience must be >= 1");
+
+        const auto& ld = opt.leidenParams;
+        require(std::isfinite(ld.theta) && ld.theta >= 0, "leidenParams.theta must be finite and >= 0");
+        require(ld.nIterations == -1 || ld.nIterations >= 1, "leidenParams.nIterations must be -1 or >= 1");
+        require(std::isfinite(ld.qTol) && ld.qTol >= 0, "leidenParams.qTol must be finite and >= 0");
+        require(ld.timeLimit > 0, "leidenParams.timeLimit must be > 0"); // false for NaN; +inf means no limit
+        require(ld.maxRuns >= 1, "leidenParams.maxRuns must be >= 1");
+        require(ld.patience >= 1, "leidenParams.patience must be >= 1");
 
         // directed, prune, minClusterSize, jaccard, returnGraph: every value is meaningful.
         // (prune = true overrides directed, so that combination is not an error.)

@@ -19,7 +19,7 @@ namespace cellclustering {
     // acceptance, `max_runs` runs, or `time_limit` seconds. `graph` must be undirected:
     // every edge {i, j} stored in both rows with the same weight (as symmetrize() returns;
     // parallel entries add up, a self-loop is stored once). Weights must be >= 0.
-    LouvainResult runLouvain(const Graph& graph, const Options& opt);
+    CommunitiesResult runLouvain(const Graph& graph, const Options& opt);
 
 } // namespace cellclustering
 
