@@ -157,7 +157,8 @@ namespace boost {
 
     private:
         /// e_c - gamma K_c^2 / 4m, from in = 2 e_c and tot = K_c
-        template <typename WeightType> WeightType term(const WeightType in, const WeightType tot, const WeightType m) const {
+        template <typename WeightType>
+        WeightType term(const WeightType in, const WeightType tot, const WeightType m) const {
             return in / WeightType(2) - static_cast<WeightType>(resolution) * tot * tot / (WeightType(4) * m);
         }
     };

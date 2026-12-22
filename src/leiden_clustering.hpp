@@ -17,10 +17,10 @@
 // or cellclustering::Graph through graph_boost_adaptor.hpp.
 //
 // Quality functions: boost::newman_and_girvan (modularity), boost::reichardt_bornholdt (RB) and
-// boost::constant_potts_model (CPM), or any other with the incremental interface. In that interface every vertex has a weight k_v
-// (its degree for modularity) and tot[c] sums it over community c. A quality function that declares
-// `using uses_node_sizes = std::true_type` gets k_v = node size instead: 1 on the input graph, and
-// on an aggregate graph the sum of the sizes of the vertices merged into each node.
+// boost::constant_potts_model (CPM), or any other with the incremental interface. In that interface every vertex has a
+// weight k_v (its degree for modularity) and tot[c] sums it over community c. A quality function that declares `using
+// uses_node_sizes = std::true_type` gets k_v = node size instead: 1 on the input graph, and on an aggregate graph the
+// sum of the sizes of the vertices merged into each node.
 //
 // IMPORTANT: include graph_boost_adaptor.hpp BEFORE this header (two-phase lookup).
 #ifndef CELLCLUSTERING_LEIDEN_CLUSTERING_HPP
@@ -66,8 +66,8 @@ namespace boost {
         template <typename QualityFunction, typename Graph, typename CommunityMap, typename WeightMap, typename KMap,
                   typename InMap, typename TotMap>
         void init_state(QualityFunction& f, const Graph& g, const CommunityMap& communities, const WeightMap& w,
-                        const std::vector<typename property_traits<WeightMap>::value_type>& node_size, KMap k,
-                        InMap in, TotMap tot, typename property_traits<WeightMap>::value_type& m) {
+                        const std::vector<typename property_traits<WeightMap>::value_type>& node_size, KMap k, InMap in,
+                        TotMap tot, typename property_traits<WeightMap>::value_type& m) {
             BOOST_ASSERT(node_size.size() == num_vertices(g));
             if constexpr (uses_node_sizes<QualityFunction>::value)
                 f.quality(g, communities, w, make_iterator_property_map(node_size.cbegin(), get(vertex_index, g)), k,

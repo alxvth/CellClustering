@@ -74,13 +74,15 @@ namespace {
         return c;
     }
 
-    template <typename G> Clustering leidenCpm(const G& g, const double gamma, const std::uint64_t seed,
-                                               const double theta = 0.01, const int nIterations = -1) {
+    template <typename G>
+    Clustering leidenCpm(const G& g, const double gamma, const std::uint64_t seed, const double theta = 0.01,
+                         const int nIterations = -1) {
         return leiden(g, seed, theta, nIterations, boost::constant_potts_model{gamma});
     }
 
-    template <typename G> Clustering leidenRb(const G& g, const double gamma, const std::uint64_t seed,
-                                              const double theta = 0.01, const int nIterations = -1) {
+    template <typename G>
+    Clustering leidenRb(const G& g, const double gamma, const std::uint64_t seed, const double theta = 0.01,
+                        const int nIterations = -1) {
         return leiden(g, seed, theta, nIterations, boost::reichardt_bornholdt{gamma});
     }
 
@@ -430,8 +432,9 @@ TEMPLATE_TEST_CASE("constant_potts_model quality and gain", "[leiden][cpm]", Adj
     SECTION("quality matches the definition, self-loop included") {
         const std::vector<WEdge> es{{0, 1, 2.0}, {1, 2, 1.0}, {2, 2, 0.5}, {2, 3, 1.0}, {3, 4, 0.25}};
         const TestType g = build<TestType>(5, es);
-        for (const std::vector<IndexType>& c : {std::vector<IndexType>{0, 0, 1, 1, 2}, std::vector<IndexType>{0, 1, 2, 3, 4},
-                                                std::vector<IndexType>{0, 0, 0, 0, 0}}) {
+        for (const std::vector<IndexType>& c :
+             {std::vector<IndexType>{0, 0, 1, 1, 2}, std::vector<IndexType>{0, 1, 2, 3, 4},
+              std::vector<IndexType>{0, 0, 0, 0, 0}}) {
             const auto cmap = boost::make_iterator_property_map(c.begin(), boost::get(boost::vertex_index, g));
             CHECK(f.quality(g, cmap, weights(g)) == Approx(cpmOf(5, es, c, gamma)).margin(1e-12));
         }
@@ -455,8 +458,8 @@ TEMPLATE_TEST_CASE("constant_potts_model quality and gain", "[leiden][cpm]", Adj
         const IndexType alone = 6; // unused label
         for (std::size_t v = 0; v < n; ++v) {
             std::vector<IndexType> isolated(c);
-            isolated[v]       = alone;
-            const double q0   = cpmOf(n, es, isolated, gamma);
+            isolated[v]     = alone;
+            const double q0 = cpmOf(n, es, isolated, gamma);
             for (IndexType target = 0; target < alone; ++target) {
                 double w = 0.0, size = 0.0;
                 for (const auto& [a, b, wt] : es)
@@ -466,7 +469,8 @@ TEMPLATE_TEST_CASE("constant_potts_model quality and gain", "[leiden][cpm]", Adj
                     size += (isolated[u] == target);
 
                 const double tot_storage[1] = {size};
-                const auto tot = boost::make_iterator_property_map(tot_storage, boost::typed_identity_property_map<std::size_t>());
+                const auto tot =
+                    boost::make_iterator_property_map(tot_storage, boost::typed_identity_property_map<std::size_t>());
                 const double gain = f.gain(tot, 1.0, std::size_t(0), w, 1.0);
                 CHECK(gain == Approx(w - gamma * size).margin(1e-12));
 
@@ -592,8 +596,8 @@ TEMPLATE_TEST_CASE("leiden_clustering with CPM iterated until stable leaves no i
     CHECK(r.Q == Approx(cpm(r.communities)).margin(1e-9));
 }
 
-TEMPLATE_TEST_CASE("leiden_clustering with CPM: more iterations never lower the quality", "[leiden][cpm]",
-                   AdjListGraph, Graph) {
+TEMPLATE_TEST_CASE("leiden_clustering with CPM: more iterations never lower the quality", "[leiden][cpm]", AdjListGraph,
+                   Graph) {
     const std::uint64_t seed = GENERATE(1u, 2u, 3u);
     const std::size_t n      = 300;
     const auto es            = plantedPartition(n, 6, 4, 0.5, seed);
@@ -617,8 +621,9 @@ TEMPLATE_TEST_CASE("reichardt_bornholdt quality and gain", "[leiden][rb]", AdjLi
     SECTION("quality matches the definition, self-loop included; gamma = 1 is m * modularity") {
         const std::vector<WEdge> es{{0, 1, 2.0}, {1, 2, 1.0}, {2, 2, 0.5}, {2, 3, 1.0}, {3, 4, 0.25}};
         const TestType g = build<TestType>(5, es);
-        for (const std::vector<IndexType>& c : {std::vector<IndexType>{0, 0, 1, 1, 2}, std::vector<IndexType>{0, 1, 2, 3, 4},
-                                                std::vector<IndexType>{0, 0, 0, 0, 0}}) {
+        for (const std::vector<IndexType>& c :
+             {std::vector<IndexType>{0, 0, 1, 1, 2}, std::vector<IndexType>{0, 1, 2, 3, 4},
+              std::vector<IndexType>{0, 0, 0, 0, 0}}) {
             const auto cmap = boost::make_iterator_property_map(c.begin(), boost::get(boost::vertex_index, g));
             for (const double gamma : {0.0, 0.5, 1.0, 3.0})
                 CHECK(boost::reichardt_bornholdt{gamma}.quality(g, cmap, weights(g)) ==
@@ -634,7 +639,7 @@ TEMPLATE_TEST_CASE("reichardt_bornholdt quality and gain", "[leiden][rb]", AdjLi
     }
 
     SECTION("gain is the quality change of moving a vertex out of its community and into another") {
-        const double gamma  = 1.7;
+        const double gamma = 1.7;
         const boost::reichardt_bornholdt f{gamma};
         const std::size_t n = 60;
         const auto es       = plantedPartition(n, 4, 4, 0.6, 3);
@@ -695,8 +700,8 @@ TEMPLATE_TEST_CASE("leiden_clustering with RB at gamma = 1 reproduces modularity
     CHECK(rb.Q == Approx(rbOf(n, es, rb.communities, 1.0)).margin(1e-9));
 }
 
-TEMPLATE_TEST_CASE("leiden_clustering with RB: the resolution overcomes modularity's resolution limit",
-                   "[leiden][rb]", AdjListGraph, Graph) {
+TEMPLATE_TEST_CASE("leiden_clustering with RB: the resolution overcomes modularity's resolution limit", "[leiden][rb]",
+                   AdjListGraph, Graph) {
     // Ring of 30 triangles: merging two neighbouring triangles gains 1 - gamma * 8 * 8 / 240, so modularity
     // (gamma = 1) merges them, while gamma = 5 keeps every triangle apart.
     const std::size_t nCliques = 30;
@@ -797,8 +802,8 @@ TEST_CASE("runLeiden with CPM", "[leiden][cpm]") {
         opt.leidenParams.resolution = 0.1;
         CHECK(test::nDistinct(runLeiden(g, opt).communities) == 2);
 
-        opt.leidenParams.quality = LeidenQuality::Modularity;
-        const auto a             = runLeiden(g, opt);
+        opt.leidenParams.quality    = LeidenQuality::Modularity;
+        const auto a                = runLeiden(g, opt);
         opt.leidenParams.resolution = 0.01;
         const auto b                = runLeiden(g, opt);
         CHECK(a.communities == b.communities);
@@ -807,7 +812,7 @@ TEST_CASE("runLeiden with CPM", "[leiden][cpm]") {
     }
 
     SECTION("reproducible for a fixed seed") {
-        const Graph g = test::undirectedGraph(300, plantedPartition(300, 6, 8, 0.7, 5));
+        const Graph g               = test::undirectedGraph(300, plantedPartition(300, 6, 8, 0.7, 5));
         opt.leidenParams.resolution = 0.05;
         const auto a                = runLeiden(g, opt);
         const auto b                = runLeiden(g, opt);

@@ -77,7 +77,7 @@ namespace boost {
                 }
             }
             for (boost::tie(vi, vi_end) = vertices(g); vi != vi_end; ++vi) {
-                const weight_type n_v = get(node_size, *vi);
+                const weight_type n_v  = get(node_size, *vi);
                 const community_type c = get(communities, *vi);
                 put(k, *vi, n_v);
                 put(tot, c, get(tot, c) + n_v);
@@ -163,7 +163,8 @@ namespace boost {
     private:
         /// e_c - gamma binom(n_c, 2), from in = 2 e_c and tot = n_c
         template <typename WeightType> WeightType term(const WeightType in, const WeightType tot) const {
-            return in / WeightType(2) - static_cast<WeightType>(resolution) * tot * (tot - WeightType(1)) / WeightType(2);
+            return in / WeightType(2) -
+                   static_cast<WeightType>(resolution) * tot * (tot - WeightType(1)) / WeightType(2);
         }
     };
 
