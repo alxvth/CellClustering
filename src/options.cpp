@@ -48,6 +48,15 @@ namespace {
         return false;
     }
 
+    bool isValid(const LeidenQuality q) noexcept {
+        switch (q) {
+        case LeidenQuality::Modularity:
+        case LeidenQuality::CPM:
+            return true;
+        }
+        return false;
+    }
+
 } // namespace
 
 namespace cellclustering {
@@ -88,6 +97,16 @@ namespace cellclustering {
         return "unknown";
     }
 
+    std::string_view toString(const LeidenQuality q) noexcept {
+        switch (q) {
+        case LeidenQuality::Modularity:
+            return "modularity";
+        case LeidenQuality::CPM:
+            return "cpm";
+        }
+        return "unknown";
+    }
+
     unsigned int getNumThreads(const int nJobs) {
         const unsigned int hw = std::max(1u, std::thread::hardware_concurrency());
 
@@ -116,6 +135,8 @@ namespace cellclustering {
         require(lv.patience >= 1, "louvainParams.patience must be >= 1");
 
         const auto& ld = opt.leidenParams;
+        require(isValid(ld.quality), "leidenParams.quality is not a valid LeidenQuality");
+        require(std::isfinite(ld.resolution) && ld.resolution >= 0, "leidenParams.resolution must be finite and >= 0");
         require(std::isfinite(ld.theta) && ld.theta >= 0, "leidenParams.theta must be finite and >= 0");
         require(ld.nIterations == -1 || ld.nIterations >= 1, "leidenParams.nIterations must be -1 or >= 1");
         require(std::isfinite(ld.qTol) && ld.qTol >= 0, "leidenParams.qTol must be finite and >= 0");

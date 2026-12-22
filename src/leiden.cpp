@@ -26,7 +26,7 @@ namespace cellclustering {
         CommunitiesResult best;
         const auto& params = opt.leidenParams;
 
-        // modularity is undefined; every vertex is alone
+        // modularity is undefined, CPM is 0 at best; every vertex is alone
         if (std::ranges::all_of(graph, [](const EdgeList& row) { return row.empty(); })) {
             best.communities.resize(n);
             for (std::size_t i = 0; i < n; ++i)
@@ -46,8 +46,12 @@ namespace cellclustering {
         while (run == 0 || (run - updated < params.patience && run < params.maxRuns && elapsed() < params.timeLimit)) {
             std::mt19937_64 gen(master());
             auto cmap = boost::make_iterator_property_map(comm.begin(), boost::get(boost::vertex_index, graph));
-            double q  = boost::leiden_clustering(graph, cmap, weights, gen, boost::newman_and_girvan{}, params.theta,
-                                                 params.nIterations);
+            const double q =
+                params.quality == LeidenQuality::CPM
+                    ? boost::leiden_clustering(graph, cmap, weights, gen, boost::constant_potts_model{params.resolution},
+                                               params.theta, params.nIterations)
+                    : boost::leiden_clustering(graph, cmap, weights, gen, boost::newman_and_girvan{}, params.theta,
+                                               params.nIterations);
             ++run;
             if (best.communities.empty()) { // always keep something, even if q <= q_tol
                 best.communities.assign(comm.begin(), comm.end());

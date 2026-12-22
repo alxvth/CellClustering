@@ -72,6 +72,7 @@ set(CELLCLUSTERING_HEADERS_INTERNAL
     src/knn_extension.hpp
     src/graph_boost_adaptor.hpp
     src/leiden_clustering.hpp
+    src/constant_potts_model.hpp
 )
 
 set(CELLCLUSTERING_HEADERS_API

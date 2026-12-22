@@ -13,8 +13,9 @@
 
 namespace cellclustering {
 
-    // Repeated randomized Leiden (Traag, Waltman & van Eck 2019, modularity), keeping the best
-    // partition. Same restart policy as runLouvain, with opt.leidenParams: a restart is accepted if
+    // Repeated randomized Leiden (Traag, Waltman & van Eck 2019), keeping the best partition. Optimizes
+    // opt.leidenParams.quality: modularity, or CPM with opt.leidenParams.resolution; the result's Q is that
+    // quality. Same restart policy as runLouvain, with opt.leidenParams: a restart is accepted if
     // it beats the best Q by more than q_tol; stop after `patience` runs without acceptance,
     // `max_runs` runs, or `time_limit` seconds. Every run iterates Leiden `nIterations` times (-1: until
     // the partition no longer changes), each iteration continuing from the previous one's result; only

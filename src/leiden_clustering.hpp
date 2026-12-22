@@ -16,9 +16,17 @@
 // EdgeListGraph with a vertex_index map, e.g. boost::adjacency_list<vecS, vecS, undirectedS>
 // or cellclustering::Graph through graph_boost_adaptor.hpp.
 //
+// Quality functions: boost::newman_and_girvan (modularity) and boost::constant_potts_model (CPM),
+// or any other with the incremental interface. In that interface every vertex has a weight k_v
+// (its degree for modularity) and tot[c] sums it over community c. A quality function that declares
+// `using uses_node_sizes = std::true_type` gets k_v = node size instead: 1 on the input graph, and
+// on an aggregate graph the sum of the sizes of the vertices merged into each node.
+//
 // IMPORTANT: include graph_boost_adaptor.hpp BEFORE this header (two-phase lookup).
 #ifndef CELLCLUSTERING_LEIDEN_CLUSTERING_HPP
 #define CELLCLUSTERING_LEIDEN_CLUSTERING_HPP
+
+#include "constant_potts_model.hpp"
 
 #include <boost/graph/graph_concepts.hpp>
 #include <boost/graph/graph_traits.hpp>
@@ -45,10 +53,33 @@ namespace boost {
 
         constexpr std::size_t no_label = std::numeric_limits<std::size_t>::max();
 
+        /// @brief True if QualityFunction::uses_node_sizes is std::true_type (e.g. constant_potts_model).
+        template <typename QualityFunction, typename = void> struct uses_node_sizes : std::false_type {};
+        template <typename QualityFunction>
+        struct uses_node_sizes<QualityFunction, std::void_t<typename QualityFunction::uses_node_sizes>>
+            : QualityFunction::uses_node_sizes {};
+
+        /// @brief Traverse the graph to fill the incremental state k, in, tot and m.
+        /// k_v is the node size from `node_size` (by vertex index) if the quality function uses node sizes,
+        /// otherwise whatever the quality function computes (the weighted degree for newman_and_girvan).
+        template <typename QualityFunction, typename Graph, typename CommunityMap, typename WeightMap, typename KMap,
+                  typename InMap, typename TotMap>
+        void init_state(QualityFunction& f, const Graph& g, const CommunityMap& communities, const WeightMap& w,
+                        const std::vector<typename property_traits<WeightMap>::value_type>& node_size, KMap k,
+                        InMap in, TotMap tot, typename property_traits<WeightMap>::value_type& m) {
+            BOOST_ASSERT(node_size.size() == num_vertices(g));
+            if constexpr (uses_node_sizes<QualityFunction>::value)
+                f.quality(g, communities, w, make_iterator_property_map(node_size.cbegin(), get(vertex_index, g)), k,
+                          in, tot, m);
+            else
+                f.quality(g, communities, w, k, in, tot, m);
+        }
+
         /// @brief Quality change of merging an isolated part of total weight k_part into a community of
         /// total weight tot_target, the two being joined by edge weight k_part_in_target.
-        /// Evaluated through the incremental quality function's gain() (e.g. newman_and_girvan:
-        /// k_part_in_target - tot_target * k_part / 2m).
+        /// Evaluated through the incremental quality function's gain() (newman_and_girvan:
+        /// k_part_in_target - tot_target * k_part / 2m; constant_potts_model, where the weights are node
+        /// sizes: k_part_in_target - gamma * tot_target * k_part).
         template <typename QualityFunction, typename WeightType>
         WeightType gain_of(QualityFunction& f, WeightType tot_target, WeightType m, WeightType k_part_in_target,
                            WeightType k_part) {
@@ -82,8 +113,10 @@ namespace boost {
         /// outside its new community. Only strictly positive moves are made, and a vertex may also
         /// move to an empty community.
         /// @param communities ReadWritePropertyMap vertex -> community label, labels in [0, num_vertices(g))
+        /// @param node_size node sizes by vertex index (see init_state)
         template <typename QualityFunction, typename Graph, typename CommunityMap, typename WeightMap, typename URBG>
-        void move_nodes_fast(const Graph& g, CommunityMap& communities, const WeightMap& w, URBG& gen,
+        void move_nodes_fast(const Graph& g, CommunityMap& communities, const WeightMap& w,
+                             const std::vector<typename property_traits<WeightMap>::value_type>& node_size, URBG& gen,
                              QualityFunction& f) {
             using weight_type       = typename property_traits<WeightMap>::value_type;
             using vertex_descriptor = typename graph_traits<Graph>::vertex_descriptor;
@@ -94,7 +127,7 @@ namespace boost {
             auto idx_map        = get(vertex_index, g);
             auto label_map      = typed_identity_property_map<std::size_t>();
 
-            // k: vertex -> weighted degree; in, tot: community label -> internal / total weight
+            // k: vertex -> weighted degree or node size; in, tot: community label -> internal / total of k
             std::vector<weight_type> k_vec(n, weight_type(0));
             std::vector<weight_type> in_vec(n, weight_type(0));
             std::vector<weight_type> tot_vec(n, weight_type(0));
@@ -102,7 +135,7 @@ namespace boost {
             auto in  = make_iterator_property_map(in_vec.begin(), label_map);
             auto tot = make_iterator_property_map(tot_vec.begin(), label_map);
             weight_type m;
-            f.quality(g, communities, w, k, in, tot, m);
+            init_state(f, g, communities, w, node_size, k, in, tot, m);
             if (m == weight_type(0))
                 return; // no edge weight: no move can improve the quality
 
@@ -222,9 +255,10 @@ namespace boost {
         /// @return refined partition indexed by vertex index, labels in [0, num_vertices(g)).
         ///         Every refined community is a subset of a community of `communities`.
         template <typename QualityFunction, typename Graph, typename CommunityMap, typename WeightMap, typename URBG>
-        std::vector<std::size_t> refine_partition(const Graph& g, const CommunityMap& communities, const WeightMap& w,
-                                                  URBG& gen, QualityFunction& f,
-                                                  typename property_traits<WeightMap>::value_type theta) {
+        std::vector<std::size_t>
+        refine_partition(const Graph& g, const CommunityMap& communities, const WeightMap& w,
+                         const std::vector<typename property_traits<WeightMap>::value_type>& node_size, URBG& gen,
+                         QualityFunction& f, typename property_traits<WeightMap>::value_type theta) {
             using weight_type       = typename property_traits<WeightMap>::value_type;
             using vertex_descriptor = typename graph_traits<Graph>::vertex_descriptor;
             using out_edge_iterator = typename graph_traits<Graph>::out_edge_iterator;
@@ -237,14 +271,14 @@ namespace boost {
             std::vector<std::size_t> refined(n);
             std::iota(refined.begin(), refined.end(), std::size_t(0));
 
-            // k: vertex -> weighted degree ||v||; subset_tot: community S -> ||S||
+            // k: vertex -> ||v|| (weighted degree or node size); subset_tot: community S -> ||S||
             std::vector<weight_type> k_vec(n, weight_type(0));
             std::vector<weight_type> in_vec(n, weight_type(0));
             std::vector<weight_type> subset_tot(n, weight_type(0));
             auto k = make_iterator_property_map(k_vec.begin(), idx_map);
             weight_type m;
-            f.quality(g, communities, w, k, make_iterator_property_map(in_vec.begin(), label_map),
-                      make_iterator_property_map(subset_tot.begin(), label_map), m);
+            init_state(f, g, communities, w, node_size, k, make_iterator_property_map(in_vec.begin(), label_map),
+                       make_iterator_property_map(subset_tot.begin(), label_map), m);
             if (m == weight_type(0))
                 return refined;
 
@@ -368,10 +402,14 @@ namespace boost {
 
         /// @brief Aggregate G based on P_refined and keep P on the aggregate graph (Algorithm A.2, lines 7-8).
         /// @param refined refined partition by vertex index, as returned by refine_partition
+        /// @param node_size in: node sizes of g by vertex index; out: node sizes of the aggregate graph, each
+        ///        the sum over the vertices merged into it
         /// @return louvain_detail::aggregation_result whose `partition` holds P, labels 0..|P|-1
         template <typename Graph, typename CommunityMap, typename WeightMap>
         auto aggregate_refined(const Graph& g, const CommunityMap& communities, const std::vector<std::size_t>& refined,
-                               const WeightMap& w) {
+                               const WeightMap& w,
+                               std::vector<typename property_traits<WeightMap>::value_type>& node_size) {
+            using weight_type     = typename property_traits<WeightMap>::value_type;
             using vertex_iterator = typename graph_traits<Graph>::vertex_iterator;
 
             const std::size_t n = num_vertices(g);
@@ -389,10 +427,14 @@ namespace boost {
 
             // P <- {{v | v subset of C, v in V(G)} | C in P}
             const std::size_t n_coarse = num_vertices(coarse.graph);
+            std::vector<weight_type> coarse_size(n_coarse, weight_type(0));
             for (std::size_t v = 0; v < n_coarse; ++v) {
                 BOOST_ASSERT(!coarse.vertex_mapping[v].empty());
                 put(coarse.partition, v, partition[coarse.vertex_mapping[v].front()]);
+                for (std::size_t u : coarse.vertex_mapping[v])
+                    coarse_size[v] += node_size[u];
             }
+            node_size.swap(coarse_size);
             compact_labels(coarse.graph, coarse.partition);
             return coarse;
         }
@@ -420,34 +462,39 @@ namespace boost {
         template <typename QualityFunction, typename Graph, typename WeightMap, typename URBG>
         void leiden_pass(const Graph& g0, std::vector<std::size_t>& membership, const WeightMap& w0, URBG& gen,
                          QualityFunction& f, typename property_traits<WeightMap>::value_type theta) {
+            using weight_type = typename property_traits<WeightMap>::value_type;
+
             const std::size_t n = num_vertices(g0);
             BOOST_ASSERT(membership.size() == n);
             auto partition0 = make_iterator_property_map(membership.begin(), get(vertex_index, g0));
 
-            move_nodes_fast(g0, partition0, w0, gen, f);
+            // Every input vertex has size 1; aggregation sums the sizes of the merged vertices
+            std::vector<weight_type> node_size(n, weight_type(1));
+
+            move_nodes_fast(g0, partition0, w0, node_size, gen, f);
             if (compact_labels(g0, partition0) == n)
                 return; // done: every community is a single vertex
-            std::vector<std::size_t> refined = refine_partition(g0, partition0, w0, gen, f, theta);
+            std::vector<std::size_t> refined = refine_partition(g0, partition0, w0, node_size, gen, f, theta);
             if (is_singleton_partition(refined))
                 return;
 
             using level_t = std::vector<std::vector<std::size_t>>;
             std::vector<level_t> levels;
 
-            auto coarse = aggregate_refined(g0, partition0, refined, w0);
+            auto coarse = aggregate_refined(g0, partition0, refined, w0, node_size);
             while (true) {
                 levels.push_back(std::move(coarse.vertex_mapping));
 
                 const auto coarse_w = get(edge_weight, coarse.graph);
-                move_nodes_fast(coarse.graph, coarse.partition, coarse_w, gen, f);
+                move_nodes_fast(coarse.graph, coarse.partition, coarse_w, node_size, gen, f);
                 if (compact_labels(coarse.graph, coarse.partition) == num_vertices(coarse.graph))
                     break;
 
-                refined = refine_partition(coarse.graph, coarse.partition, coarse_w, gen, f, theta);
+                refined = refine_partition(coarse.graph, coarse.partition, coarse_w, node_size, gen, f, theta);
                 if (is_singleton_partition(refined))
                     break;
 
-                coarse = aggregate_refined(coarse.graph, coarse.partition, refined, coarse_w);
+                coarse = aggregate_refined(coarse.graph, coarse.partition, refined, coarse_w, node_size);
             }
 
             // flat*(P)
@@ -460,19 +507,19 @@ namespace boost {
 
     } // namespace leiden_detail
 
-    /// @brief Find a partition of the vertices of a graph that optimizes a quality function like modularity,
-    /// with the Leiden algorithm (Traag, Waltman & van Eck 2019, Algorithm A.2), starting from the singleton
-    /// partition. Unlike Louvain, communities are refined into well-connected subsets before every
-    /// aggregation, which keeps them connected.
+    /// @brief Find a partition of the vertices of a graph that optimizes a quality function like modularity
+    /// (newman_and_girvan) or the Constant Potts Model (constant_potts_model), with the Leiden algorithm
+    /// (Traag, Waltman & van Eck 2019, Algorithm A.2), starting from the singleton partition. Unlike Louvain,
+    /// communities are refined into well-connected subsets before every aggregation, which keeps them connected.
     /// Every iteration after the first starts from the partition the previous one returned, so the
     /// quality never decreases from one iteration to the next. Once an iteration leaves the partition
     /// unchanged, no single vertex can improve the quality by moving to another community.
     /// @param components ReadWritePropertyMap vertex -> community label; receives labels 0..C-1
     /// @param theta randomness of the refinement phase, in units of the quality function's gain()
-    ///        (edge weight for newman_and_girvan). theta <= 0 makes the refinement greedy.
+    ///        (edge weight for newman_and_girvan and constant_potts_model). theta <= 0 makes the refinement greedy.
     /// @param n_iterations number of iterations. Negative: iterate until the partition no longer changes.
     ///        0 is treated as 1.
-    /// @return the quality (modularity) of the partition.
+    /// @return the quality of the partition, f.quality(g0, components, w0) (modularity for newman_and_girvan).
     template <typename QualityFunction = newman_and_girvan, typename Graph, typename ComponentMap, typename WeightMap,
               typename URBG>
     typename property_traits<WeightMap>::value_type leiden_clustering(

@@ -24,9 +24,16 @@ namespace cellclustering {
     // Community detection algorithm
     enum class ClusteringAlgo { Louvain, Leiden };
 
+    // Quality function optimized by Leiden
+    enum class LeidenQuality {
+        Modularity, // Newman-Girvan modularity
+        CPM         // Constant Potts Model: sum_c [e_c - resolution * binom(n_c, 2)]
+    };
+
     std::string_view toString(Metric m) noexcept;
     std::string_view toString(NNMethod m) noexcept;
     std::string_view toString(ClusteringAlgo a) noexcept;
+    std::string_view toString(LeidenQuality q) noexcept;
 
     struct HnswParams {
         int numLinks       = 16; // equivalent to the `M` parameter
@@ -52,6 +59,10 @@ namespace cellclustering {
     };
 
     struct LeidenParams {
+        LeidenQuality quality = LeidenQuality::Modularity;
+        // CPM resolution gamma (>= 0): communities need an edge density above it. Not scale invariant:
+        // it has to match the edge weights (Jaccard weights are <= 1). Ignored for modularity.
+        double resolution = 1.0;
         // Randomness of the refinement phase (theta in Traag et al. 2019), in units of edge weight.
         // 0 makes the refinement greedy.
         double theta = 0.01;
