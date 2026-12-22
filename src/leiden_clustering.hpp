@@ -16,8 +16,8 @@
 // EdgeListGraph with a vertex_index map, e.g. boost::adjacency_list<vecS, vecS, undirectedS>
 // or cellclustering::Graph through graph_boost_adaptor.hpp.
 //
-// Quality functions: boost::newman_and_girvan (modularity) and boost::constant_potts_model (CPM),
-// or any other with the incremental interface. In that interface every vertex has a weight k_v
+// Quality functions: boost::newman_and_girvan (modularity), boost::reichardt_bornholdt (RB) and
+// boost::constant_potts_model (CPM), or any other with the incremental interface. In that interface every vertex has a weight k_v
 // (its degree for modularity) and tot[c] sums it over community c. A quality function that declares
 // `using uses_node_sizes = std::true_type` gets k_v = node size instead: 1 on the input graph, and
 // on an aggregate graph the sum of the sizes of the vertices merged into each node.
@@ -27,6 +27,7 @@
 #define CELLCLUSTERING_LEIDEN_CLUSTERING_HPP
 
 #include "constant_potts_model.hpp"
+#include "reichardt_bornholdt.hpp"
 
 #include <boost/graph/graph_concepts.hpp>
 #include <boost/graph/graph_traits.hpp>
@@ -508,7 +509,8 @@ namespace boost {
     } // namespace leiden_detail
 
     /// @brief Find a partition of the vertices of a graph that optimizes a quality function like modularity
-    /// (newman_and_girvan) or the Constant Potts Model (constant_potts_model), with the Leiden algorithm
+    /// (newman_and_girvan), the Reichardt-Bornholdt Potts model (reichardt_bornholdt) or the Constant Potts
+    /// Model (constant_potts_model), with the Leiden algorithm
     /// (Traag, Waltman & van Eck 2019, Algorithm A.2), starting from the singleton partition. Unlike Louvain,
     /// communities are refined into well-connected subsets before every aggregation, which keeps them connected.
     /// Every iteration after the first starts from the partition the previous one returned, so the
@@ -516,7 +518,7 @@ namespace boost {
     /// unchanged, no single vertex can improve the quality by moving to another community.
     /// @param components ReadWritePropertyMap vertex -> community label; receives labels 0..C-1
     /// @param theta randomness of the refinement phase, in units of the quality function's gain()
-    ///        (edge weight for newman_and_girvan and constant_potts_model). theta <= 0 makes the refinement greedy.
+    ///        (edge weight for all three quality functions above). theta <= 0 makes the refinement greedy.
     /// @param n_iterations number of iterations. Negative: iterate until the partition no longer changes.
     ///        0 is treated as 1.
     /// @return the quality of the partition, f.quality(g0, components, w0) (modularity for newman_and_girvan).

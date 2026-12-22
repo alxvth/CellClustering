@@ -19,8 +19,9 @@
 //   V.A. Traag, L. Waltman, N.J. van Eck (2019). From Louvain to Leiden: guaranteeing
 //   well-connected communities. Scientific Reports 9, 5233.
 //
-// This is the form leidenalg's CPMVertexPartition computes. Unlike modularity it is not invariant to
-// scaling the edge weights, so gamma has to match the weight scale.
+// leidenalg's CPMVertexPartition has the same optima but, on undirected graphs, reports 2H (it sums
+// over ordered vertex pairs). Unlike modularity, H is not invariant to scaling the edge weights, so
+// gamma has to match the weight scale.
 //
 // In the incremental interface the role of the vertex degree k_v is played by the node size n_v,
 // and tot[c] holds n_c. Graph aggregation must therefore carry node sizes along; leiden_clustering

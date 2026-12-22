@@ -27,6 +27,7 @@ namespace cellclustering {
     // Quality function optimized by Leiden
     enum class LeidenQuality {
         Modularity, // Newman-Girvan modularity
+        RB,         // Reichardt-Bornholdt, configuration null model: sum_c [e_c - resolution * K_c^2 / 4m]
         CPM         // Constant Potts Model: sum_c [e_c - resolution * binom(n_c, 2)]
     };
 
@@ -60,8 +61,9 @@ namespace cellclustering {
 
     struct LeidenParams {
         LeidenQuality quality = LeidenQuality::Modularity;
-        // CPM resolution gamma (>= 0): communities need an edge density above it. Not scale invariant:
-        // it has to match the edge weights (Jaccard weights are <= 1). Ignored for modularity.
+        // Resolution gamma (>= 0) of RB and CPM; larger values give smaller communities. Ignored for modularity.
+        // RB: 1 gives the modularity optima. CPM: communities need an edge density above gamma; not scale
+        // invariant, so it has to match the edge weights (Jaccard weights are <= 1).
         double resolution = 1.0;
         // Randomness of the refinement phase (theta in Traag et al. 2019), in units of edge weight.
         // 0 makes the refinement greedy.

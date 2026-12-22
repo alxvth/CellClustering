@@ -39,7 +39,7 @@ const cellclustering::PhenographResult r = cellclustering::phenograph(dataMatrix
 // r.communities : one label per row, outliers marked with cellclustering::NOT_ASSIGNED
 // r.graph       : std::optional<cellclustering::Graph>, set if opt.returnGraph;
 //                 graph[i] holds {j, weight} entries (see Graph symmetrization below)
-// r.Q           : modularity (CPM quality for Leiden with LeidenQuality::CPM)
+// r.Q           : modularity (for Leiden: the quality set by leidenParams.quality)
 ```
 
 If the kNN graph is already computed, pass a `cellclustering::KnnResult` instead of the data matrix: `cellclustering::phenograph(knn, opt)`.
@@ -52,7 +52,7 @@ Similar to the options from the Python implementation in [dpeerlab/PhenoGraph](h
 | `nnMethod` | `HNSW` | [`HNSW`](https://github.com/nmslib/hnswlib), [`Annoy`](https://github.com/spotify/annoy), [`KMKNN`](https://github.com/knncolle/knncolle_kmknn) (approximate or exact depending on backend), `BruteForce` (exact) |
 | `nnMetric` | `Euclidean` | `Euclidean`, `Manhattan`, `Cosine` |
 | `k` | 30 | number of nearest neighbors (must be >= 1 and smaller than the number of points) |
-| `clusteringAlgo` | `Louvain` | [`Louvain`](https://en.wikipedia.org/wiki/Louvain_method), [`Leiden`](https://en.wikipedia.org/wiki/Leiden_algorithm) (Louvain optimizes modularity, Leiden modularity or CPM, see `leidenParams.quality`) |
+| `clusteringAlgo` | `Louvain` | [`Louvain`](https://en.wikipedia.org/wiki/Louvain_method), [`Leiden`](https://en.wikipedia.org/wiki/Leiden_algorithm) (Louvain optimizes modularity, Leiden modularity, RB or CPM, see `leidenParams.quality`) |
 | `directed`, `prune` | `false`, `false` | `prune` forces `directed = false`; see [Graph symmetrization](#graph-symmetrization) |
 | `minClusterSize` | 10 | clusters with size **<=** it are labelled `NOT_ASSIGNED` (`std::numeric_limits<std::size_t>::max()`) |
 | `jaccard` | `true` | `false` -> Gaussian kernel, sigma 1 |
@@ -60,8 +60,8 @@ Similar to the options from the Python implementation in [dpeerlab/PhenoGraph](h
 | `nJobs` | -1 | `< 0` -> all hardware threads, `0` -> single thread, `> 0` -> `min(nJobs, hardware threads)` |
 | `louvainParams.qTol`, `louvainParams.timeLimit` | 1e-3, 2000 s | restart policy as `runlouvain`; a restart is accepted if it beats the best Q by more than `qTol` |
 | `louvainParams.maxRuns`, `louvainParams.patience` | 100, 20 | stop after `maxRuns` runs, or `patience` runs without acceptance |
-| `leidenParams.quality` | `Modularity` | `Modularity`, or `CPM` (Constant Potts Model, `H = Σ_c [e_c − γ·C(n_c, 2)]`, as leidenalg's `CPMVertexPartition`) |
-| `leidenParams.resolution` | 1.0 | CPM resolution γ >= 0: communities need an edge density above γ. Not scale invariant, so it must match the edge weights (Jaccard weights are <= 1, so γ = 1 gives singletons). Ignored for modularity |
+| `leidenParams.quality` | `Modularity` | `Modularity`; `RB` (Reichardt–Bornholdt, configuration null model, `H = Σ_c [e_c − γ·K_c²/(4m)]`); `CPM` (Constant Potts Model, `H = Σ_c [e_c − γ·C(n_c, 2)]`). `e_c`: edge weight inside community c, `K_c`: its total degree, `n_c`: its size, `m`: total edge weight. RB and CPM have the same optima as leidenalg's `RBConfigurationVertexPartition` / `CPMVertexPartition`, which report 2H on undirected graphs. Q is the quality optimized, so for RB and CPM `qTol` is in units of edge weight |
+| `leidenParams.resolution` | 1.0 | resolution γ >= 0 of RB and CPM; larger -> smaller communities. RB: γ = 1 gives the modularity optima. CPM: communities need an edge density above γ; not scale invariant, so it must match the edge weights (Jaccard weights are <= 1, so γ = 1 gives singletons). Ignored for modularity |
 | `leidenParams.theta` | 0.01 | randomness of the Leiden refinement step (in units of edge weight); `0` -> greedy |
 | `leidenParams.nIterations` | -1 | Leiden iterations per run, each continuing from the previous result; `-1` -> until the partition no longer changes |
 | `leidenParams.qTol`, `.timeLimit`, `.maxRuns`, `.patience` | 1e-3, 2000 s, 100, 20 | same restart policy as for Louvain |

@@ -73,6 +73,7 @@ set(CELLCLUSTERING_HEADERS_INTERNAL
     src/graph_boost_adaptor.hpp
     src/leiden_clustering.hpp
     src/constant_potts_model.hpp
+    src/reichardt_bornholdt.hpp
 )
 
 set(CELLCLUSTERING_HEADERS_API

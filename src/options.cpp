@@ -51,6 +51,7 @@ namespace {
     bool isValid(const LeidenQuality q) noexcept {
         switch (q) {
         case LeidenQuality::Modularity:
+        case LeidenQuality::RB:
         case LeidenQuality::CPM:
             return true;
         }
@@ -101,6 +102,8 @@ namespace cellclustering {
         switch (q) {
         case LeidenQuality::Modularity:
             return "modularity";
+        case LeidenQuality::RB:
+            return "rb";
         case LeidenQuality::CPM:
             return "cpm";
         }
