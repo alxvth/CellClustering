@@ -8,6 +8,7 @@
 #include "cellclustering/phenograph.hpp"
 
 #include "cellclustering/graph.hpp"
+#include "cellclustering/leiden.hpp"
 #include "cellclustering/louvain.hpp"
 #include "cellclustering/neighbors.hpp"
 
@@ -80,8 +81,17 @@ namespace cellclustering {
             // runLouvain needs an undirected graph. For a directed graph, every kNN entry counts
             // as an undirected edge. (G + G^T) / 2 is that graph with all weights halved, which
             // leaves modularity unchanged.
-            const LouvainResult lr = opt.directed ? runLouvain(symmetrize(graph, false), opt) : runLouvain(graph, opt);
+            const CommunitiesResult lr =
+                opt.directed ? runLouvain(symmetrize(graph, false), opt) : runLouvain(graph, opt);
             log("Louvain completed", tic);
+            res.communities = sortBySize(lr.communities, opt.minClusterSize);
+            res.Q           = lr.Q;
+        } else if (opt.clusteringAlgo == ClusteringAlgo::Leiden) {
+            tic = clock::now();
+            // Same symmetrization as for Louvain above.
+            const CommunitiesResult lr =
+                opt.directed ? runLeiden(symmetrize(graph, false), opt) : runLeiden(graph, opt);
+            log("Leiden completed", tic);
             res.communities = sortBySize(lr.communities, opt.minClusterSize);
             res.Q           = lr.Q;
         }

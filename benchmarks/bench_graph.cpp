@@ -9,13 +9,15 @@
 //   AdjListGraph: boost::adjacency_list (the former BGraph)
 //   VecGraph:     std::vector<EdgeList> + graph_boost_adaptor.hpp
 
-// The adaptor must be included BEFORE louvain_clustering.hpp (two-phase lookup).
+// The adaptor must be included BEFORE louvain_clustering.hpp / leiden_clustering.hpp (two-phase lookup).
 #include "graph_boost_adaptor.hpp"
 
 #include "cellclustering/types.hpp"
 
 #include <boost/graph/adjacency_list.hpp>
 #include <boost/graph/louvain_clustering.hpp>
+
+#include "leiden_clustering.hpp"
 
 #include <catch2/benchmark/catch_benchmark.hpp>
 #include <catch2/catch_approx.hpp>
@@ -138,6 +140,13 @@ namespace {
         return boost::louvain_clustering(g, cmap, weights(g), gen, boost::newman_and_girvan{}, 1e-6, 1e-6);
     }
 
+    template <typename G> double leiden(const G& g) {
+        std::vector<IndexType> comm(boost::num_vertices(g));
+        auto cmap = boost::make_iterator_property_map(comm.begin(), boost::get(boost::vertex_index, g));
+        std::mt19937_64 gen(42);
+        return boost::leiden_clustering(g, cmap, weights(g), gen, boost::newman_and_girvan{}, 0.01);
+    }
+
     template <typename G> const char* typeName();
     template <> const char* typeName<AdjListGraph>() {
         return "adjacency_list";
@@ -157,9 +166,11 @@ TEST_CASE("Both graph representations agree", "[benchmark]") {
     REQUIRE(boost::num_edges(a) == boost::num_edges(v));
     REQUIRE(sumEdgeWeights(a) == Catch::Approx(sumEdgeWeights(v)));
     REQUIRE(sumWeightedDegrees(a) == Catch::Approx(sumWeightedDegrees(v)));
-    // Iteration order differs between the types, so Louvain may land in a different local optimum.
+    // Iteration order differs between the types, so Louvain/Leiden may land in a different local optimum.
     REQUIRE(louvain(a) > 0.0);
     REQUIRE(louvain(v) > 0.0);
+    REQUIRE(leiden(a) > 0.0);
+    REQUIRE(leiden(v) > 0.0);
 }
 
 TEMPLATE_TEST_CASE("Graph representation benchmarks", "[benchmark]", AdjListGraph, VecGraph) {
@@ -182,5 +193,9 @@ TEMPLATE_TEST_CASE("Graph representation benchmarks", "[benchmark]", AdjListGrap
 
     BENCHMARK(tag + "louvain_clustering") {
         return louvain(graph);
+    };
+
+    BENCHMARK(tag + "leiden_clustering") {
+        return leiden(graph);
     };
 }

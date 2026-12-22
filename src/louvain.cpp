@@ -20,12 +20,12 @@ namespace cellclustering {
 
     constexpr double kMinImprovement = 1e-6;
 
-    LouvainResult runLouvain(const Graph& graph, const Options& opt) {
+    CommunitiesResult runLouvain(const Graph& graph, const Options& opt) {
         using clock         = std::chrono::steady_clock;
         const auto tic      = clock::now();
         const std::size_t n = graph.size();
 
-        LouvainResult best;
+        CommunitiesResult best;
         const auto& params = opt.louvainParams;
 
         // modularity is undefined; every vertex is alone
